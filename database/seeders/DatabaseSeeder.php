@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             BarangaySeeder::class,
+            TaclobanHealthStationsSeeder::class,
             VaccineSeeder::class,
             ChoAdminSeeder::class,
         ]);

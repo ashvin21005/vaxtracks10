@@ -221,6 +221,10 @@ class SkySmsService
             return '+63'.$digits;
         }
 
+        if (preg_match('/^639\d{9}$/', $digits) === 1) {
+            return '+'.$digits;
+        }
+
         return null;
     }
 

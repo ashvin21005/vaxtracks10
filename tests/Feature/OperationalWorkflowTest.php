@@ -11,7 +11,9 @@ use App\Models\User;
 use App\Models\VaccinationSchedule;
 use App\Models\Vaccine;
 use App\Models\VaccineInventory;
+use App\Models\VaccineInventoryBatch;
 use App\Services\EpiScheduleService;
+use App\Services\VaccineInventoryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -115,6 +117,14 @@ class OperationalWorkflowTest extends TestCase
         ]);
         $this->assertDatabaseHas('vaccination_schedules', ['id' => $schedule->id, 'status' => 'COMPLETED']);
         $this->assertDatabaseHas('vaccine_inventory', ['id' => $stock->id, 'quantity' => 2]);
+        $this->assertDatabaseHas('vaccine_inventory_movements', [
+            'vaccine_inventory_id' => $stock->id,
+            'movement_type' => 'ADMINISTRATION',
+            'quantity_change' => -1,
+            'inventory_quantity_before' => 3,
+            'inventory_quantity_after' => 2,
+            'immunization_record_id' => ImmunizationRecord::where('child_id', $child->id)->value('id'),
+        ]);
 
         $record = ImmunizationRecord::firstOrFail();
         $secondBhw = User::factory()->create([
@@ -161,6 +171,140 @@ class OperationalWorkflowTest extends TestCase
             ->assertSee('Confirm vaccinated');
 
         $this->assertSame(1, substr_count($response->getContent(), 'Confirm vaccinated'));
+    }
+
+    public function test_vaccine_administration_consumes_and_logs_the_expiring_inventory_batch(): void
+    {
+        [$user, $child, $station] = $this->makeBhwAndChild();
+        $vaccine = Vaccine::where('name', 'BCG')->firstOrFail();
+        $stock = VaccineInventory::create([
+            'health_station_id' => $station->id,
+            'vaccine_id' => $vaccine->id,
+            'vaccine' => $vaccine->name,
+            'quantity' => 4,
+            'reorder_level' => 1,
+        ]);
+        $batch = VaccineInventoryBatch::create([
+            'vaccine_inventory_id' => $stock->id,
+            'batch_code' => 'CHO-TAC-2026Q4-BCG-'.$station->id,
+            'received_at' => today()->toDateString(),
+            'expires_at' => today()->addYear()->toDateString(),
+            'allocated_quantity' => 4,
+            'remaining_quantity' => 4,
+            'source' => 'CHO_MANUAL',
+        ]);
+
+        $this->actingAs($user)->post(route('immunizations.store'), [
+            'child_id' => $child->id,
+            'vaccine' => 'BCG',
+            'dose_number' => 1,
+            'administered_at' => today()->toDateString(),
+        ])->assertRedirect(route('immunizations.index'));
+
+        $record = ImmunizationRecord::where('child_id', $child->id)->firstOrFail();
+        $this->assertSame($batch->batch_code, $record->batch_number);
+        $this->assertDatabaseHas('vaccine_inventory_batches', [
+            'id' => $batch->id,
+            'remaining_quantity' => 3,
+        ]);
+        $this->assertDatabaseHas('vaccine_inventory_movements', [
+            'vaccine_inventory_id' => $stock->id,
+            'vaccine_inventory_batch_id' => $batch->id,
+            'immunization_record_id' => $record->id,
+            'performed_by' => $user->id,
+            'movement_type' => 'ADMINISTRATION',
+            'quantity_change' => -1,
+            'inventory_quantity_before' => 4,
+            'inventory_quantity_after' => 3,
+            'batch_quantity_before' => 4,
+            'batch_quantity_after' => 3,
+        ]);
+    }
+
+    public function test_deleting_a_recorded_dose_returns_it_to_stock_and_its_batch_once(): void
+    {
+        [$user, $child, $station] = $this->makeBhwAndChild();
+        [$stock, $batch] = $this->makeStockWithBatch($station, 'BCG', 4);
+
+        $this->actingAs($user)->post(route('immunizations.store'), [
+            'child_id' => $child->id,
+            'vaccine' => 'BCG',
+            'dose_number' => 1,
+            'administered_at' => today()->toDateString(),
+        ])->assertRedirect(route('immunizations.index'));
+        $record = ImmunizationRecord::where('child_id', $child->id)->firstOrFail();
+        $this->assertSame(3, $stock->fresh()->quantity);
+
+        $this->assertFalse(app(VaccineInventoryService::class)->reverseAdministration(new ImmunizationRecord));
+        $this->delete(route('immunizations.destroy', $record))->assertRedirect(route('immunizations.index'));
+
+        $this->assertSame(4, $stock->fresh()->quantity);
+        $this->assertSame(4, $batch->fresh()->remaining_quantity);
+        $this->assertDatabaseHas('vaccine_inventory_movements', [
+            'vaccine_inventory_id' => $stock->id,
+            'vaccine_inventory_batch_id' => $batch->id,
+            'performed_by' => $user->id,
+            'movement_type' => VaccineInventoryService::REVERSAL,
+            'quantity_change' => 1,
+            'inventory_quantity_before' => 3,
+            'inventory_quantity_after' => 4,
+            'batch_quantity_before' => 3,
+            'batch_quantity_after' => 4,
+        ]);
+    }
+
+    public function test_reversal_is_not_applied_twice_for_the_same_record(): void
+    {
+        [$user, $child, $station] = $this->makeBhwAndChild();
+        [$stock] = $this->makeStockWithBatch($station, 'BCG', 4);
+        $this->actingAs($user)->post(route('immunizations.store'), [
+            'child_id' => $child->id,
+            'vaccine' => 'BCG',
+            'dose_number' => 1,
+            'administered_at' => today()->toDateString(),
+        ]);
+        $record = ImmunizationRecord::where('child_id', $child->id)->firstOrFail();
+        $inventory = app(VaccineInventoryService::class);
+
+        $this->assertTrue($inventory->reverseAdministration($record, $user));
+        $this->assertFalse($inventory->reverseAdministration($record, $user));
+        $this->assertSame(4, $stock->fresh()->quantity);
+    }
+
+    public function test_correcting_a_dose_to_another_vaccine_moves_the_stock_deduction(): void
+    {
+        [$user, $child, $station] = $this->makeBhwAndChild();
+        [$bcgStock, $bcgBatch] = $this->makeStockWithBatch($station, 'BCG', 4);
+        [$hepStock, $hepBatch] = $this->makeStockWithBatch($station, 'Hepatitis B', 4);
+
+        $this->actingAs($user)->post(route('immunizations.store'), [
+            'child_id' => $child->id,
+            'vaccine' => 'BCG',
+            'dose_number' => 1,
+            'administered_at' => today()->toDateString(),
+        ]);
+        $record = ImmunizationRecord::where('child_id', $child->id)->firstOrFail();
+
+        $this->put(route('immunizations.update', $record), [
+            'child_id' => $child->id,
+            'vaccine' => 'BCG',
+            'dose_number' => 1,
+            'administered_at' => today()->subDay()->toDateString(),
+        ])->assertRedirect(route('immunizations.index'));
+        $this->assertSame(3, $bcgStock->fresh()->quantity, 'A date-only correction must not move stock.');
+
+        $this->put(route('immunizations.update', $record), [
+            'child_id' => $child->id,
+            'vaccine' => 'Hepatitis B',
+            'dose_number' => 1,
+            'administered_at' => today()->subDay()->toDateString(),
+        ])->assertRedirect(route('immunizations.index'));
+
+        $this->assertSame(4, $bcgStock->fresh()->quantity);
+        $this->assertSame(4, $bcgBatch->fresh()->remaining_quantity);
+        $this->assertSame(3, $hepStock->fresh()->quantity);
+        $this->assertSame(3, $hepBatch->fresh()->remaining_quantity);
+        $this->assertSame($hepBatch->batch_code, $record->fresh()->batch_number);
     }
 
     public function test_web_immunization_recording_is_blocked_when_station_has_no_vaccine_stock(): void
@@ -352,13 +496,34 @@ class OperationalWorkflowTest extends TestCase
             ->assertSee('Replenish stock')
             ->assertSee('Add stock')
             ->assertSee('Doses to add')
+            ->assertDontSee('City-wide')
             ->assertDontSee('Delete')
             ->assertDontSee('− Use');
+        $this->post(route('cho.inventory.store'), [
+            'vaccine' => 'Pentavalent',
+            'quantity' => 12,
+            'reorder_level' => 3,
+        ])->assertSessionHasErrors('health_station_id');
         $this->post(route('cho.inventory.adjust', $stock), [
             'action' => 'add',
             'quantity' => 4,
         ])->assertRedirect(route('inventory.index'));
         $this->assertDatabaseHas('vaccine_inventory', ['id' => $stock->id, 'quantity' => 9]);
+        $receiptBatch = VaccineInventoryBatch::where('vaccine_inventory_id', $stock->id)->firstOrFail();
+        $this->assertSame('CHO-TAC-'.now()->format('Y').'Q'.now()->quarter.'-BCG-'.$station->id, $receiptBatch->batch_code);
+        $this->assertSame(today()->addMonths(9)->toDateString(), $receiptBatch->expires_at->toDateString());
+        $this->assertSame(4, $receiptBatch->allocated_quantity);
+        $this->assertSame(4, $receiptBatch->remaining_quantity);
+        $this->assertDatabaseHas('vaccine_inventory_movements', [
+            'vaccine_inventory_id' => $stock->id,
+            'performed_by' => $cho->id,
+            'movement_type' => 'RECEIPT',
+            'quantity_change' => 4,
+            'inventory_quantity_before' => 5,
+            'inventory_quantity_after' => 9,
+            'batch_quantity_before' => 0,
+            'batch_quantity_after' => 4,
+        ]);
         $this->post(route('cho.inventory.adjust', $stock), [
             'action' => 'use',
             'quantity' => 2,
@@ -369,6 +534,8 @@ class OperationalWorkflowTest extends TestCase
             'quantity' => 12,
             'reorder_level' => 3,
             'health_station_id' => $station->id,
+            'batch_number' => 'CHO-TAC-'.now()->format('Y').'Q'.now()->quarter.'-PENTAVALENT-'.$station->id,
+            'expires_at' => today()->addMonths(6)->toDateString(),
         ])->assertRedirect(route('inventory.index'));
         $this->assertDatabaseHas('vaccine_inventory', [
             'health_station_id' => $station->id,
@@ -380,6 +547,8 @@ class OperationalWorkflowTest extends TestCase
             'quantity' => 3,
             'reorder_level' => 99,
             'health_station_id' => $station->id,
+            'batch_number' => 'CHO-TAC-'.now()->format('Y').'Q'.now()->quarter.'-BCG-'.$station->id.'-NEXT',
+            'expires_at' => today()->addMonths(9)->toDateString(),
         ])->assertRedirect(route('inventory.index'));
         $this->assertDatabaseHas('vaccine_inventory', [
             'id' => $stock->id,
@@ -388,6 +557,107 @@ class OperationalWorkflowTest extends TestCase
         ]);
         $this->assertDatabaseHas('vaccine_inventory', ['id' => $stock->id, 'quantity' => 12]);
         $this->assertDatabaseHas('vaccines', ['id' => $vaccine->id, 'name' => 'BCG']);
+    }
+
+    public function test_cho_inventory_uses_dynamic_thresholds_expiry_filters_and_preserves_filters(): void
+    {
+        cache()->forget('demand-forecast.v1');
+        $cho = User::factory()->create(['role' => 'CHO_ADMIN', 'must_change_password' => false]);
+        $station = HealthStation::create(['name' => 'Dynamic Inventory Station', 'barangay' => 'Central']);
+        $bcg = Vaccine::where('name', 'BCG')->firstOrFail();
+        $pentavalent = Vaccine::where('name', 'Pentavalent')->firstOrFail();
+        $bcgStock = VaccineInventory::create([
+            'health_station_id' => $station->id,
+            'vaccine_id' => $bcg->id,
+            'vaccine' => $bcg->name,
+            'quantity' => 3,
+            'reorder_level' => 20,
+        ]);
+        $pentavalentStock = VaccineInventory::create([
+            'health_station_id' => $station->id,
+            'vaccine_id' => $pentavalent->id,
+            'vaccine' => $pentavalent->name,
+            'quantity' => 12,
+            'reorder_level' => 20,
+        ]);
+        VaccineInventoryBatch::create([
+            'vaccine_inventory_id' => $bcgStock->id,
+            'batch_code' => 'BCG-EXPIRING',
+            'received_at' => today()->subMonth(),
+            'expires_at' => today()->addDays(30),
+            'allocated_quantity' => 3,
+            'remaining_quantity' => 2,
+            'source' => 'MANUAL',
+        ]);
+        VaccineInventoryBatch::create([
+            'vaccine_inventory_id' => $bcgStock->id,
+            'batch_code' => 'BCG-EXPIRED',
+            'received_at' => today()->subYear(),
+            'expires_at' => today()->subDay(),
+            'allocated_quantity' => 5,
+            'remaining_quantity' => 5,
+            'source' => 'MANUAL',
+        ]);
+
+        $this->actingAs($cho)
+            ->get(route('inventory.index', [
+                'status' => 'all',
+                'search' => 'BCG',
+                'station' => $station->id,
+                'vaccine' => 'BCG',
+            ]))
+            ->assertOk()
+            ->assertSee('>3</strong>', false)
+            ->assertSee('~1.5 mo. supply')
+            ->assertSee('IN STOCK')
+            ->assertSee(today()->addDays(30)->format('M d, Y'));
+
+        $this->get(route('inventory.index', [
+            'status' => 'low',
+            'search' => 'Pentavalent',
+            'station' => $station->id,
+            'vaccine' => 'Pentavalent',
+        ]))
+            ->assertOk()
+            ->assertSee('15 doses')
+            ->assertSee('~0.8 mo. supply')
+            ->assertSee('Rec: +3');
+
+        $this->get(route('inventory.index', [
+            'status' => 'expiring',
+            'search' => 'BCG',
+            'station' => $station->id,
+            'vaccine' => 'BCG',
+        ]))
+            ->assertOk()
+            ->assertSee('BCG')
+            ->assertSee('1 entries')
+            ->assertSee('status=expiring', false)
+            ->assertSee('station='.$station->id, false)
+            ->assertSee('vaccine=BCG', false);
+
+        cache()->put('demand-forecast.v1', [
+            'forecasts' => [[
+                'health_station_id' => $station->id,
+                'vaccine_id' => $bcg->id,
+                'forecast_months' => [[
+                    'month' => today()->format('Y-m'),
+                    'forecast_demand' => 8.2,
+                ]],
+                'current_unexpired_stock' => 3,
+                'recommended_order_qty_by_horizon' => ['1' => 7, '3' => 18, '6' => 27],
+                'recommended_order_qty' => 27,
+            ]],
+            'generated_at' => now()->toIso8601String(),
+        ]);
+        $this->get(route('inventory.index', [
+            'search' => 'BCG',
+            'station' => $station->id,
+            'vaccine' => 'BCG',
+        ]))
+            ->assertOk()
+            ->assertSee('9 doses')
+            ->assertSee('Rec: +27');
     }
 
     public function test_bhw_can_delete_an_immunization_record_and_reopen_its_schedule_only_at_their_station(): void
@@ -517,6 +787,29 @@ class OperationalWorkflowTest extends TestCase
         ])->assertForbidden();
 
         $this->assertDatabaseMissing('vaccines', ['name' => 'Unauthorized Vaccine']);
+    }
+
+    private function makeStockWithBatch(HealthStation $station, string $vaccineName, int $quantity): array
+    {
+        $vaccine = Vaccine::where('name', $vaccineName)->firstOrFail();
+        $stock = VaccineInventory::create([
+            'health_station_id' => $station->id,
+            'vaccine_id' => $vaccine->id,
+            'vaccine' => $vaccine->name,
+            'quantity' => $quantity,
+            'reorder_level' => 1,
+        ]);
+        $batch = VaccineInventoryBatch::create([
+            'vaccine_inventory_id' => $stock->id,
+            'batch_code' => 'TEST-'.strtoupper(str_replace(' ', '-', $vaccineName)).'-'.$station->id,
+            'received_at' => today()->toDateString(),
+            'expires_at' => today()->addYear()->toDateString(),
+            'allocated_quantity' => $quantity,
+            'remaining_quantity' => $quantity,
+            'source' => 'CHO_MANUAL',
+        ]);
+
+        return [$stock, $batch];
     }
 
     private function makeBhwAndChild(): array

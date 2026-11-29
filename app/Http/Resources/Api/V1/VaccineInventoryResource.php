@@ -12,10 +12,10 @@ class VaccineInventoryResource extends JsonResource
         return [
             'id' => $this->id,
             'health_station_id' => $this->health_station_id,
-            'health_station' => $this->whenLoaded('healthStation', fn () => $this->healthStation ? [
+            'health_station' => $this->whenLoaded('healthStation', fn () => [
                 'id' => $this->healthStation->id,
                 'name' => $this->healthStation->name,
-            ] : null),
+            ]),
             'vaccine_id' => $this->vaccine_id,
             'vaccine' => $this->vaccineDefinition?->name ?? $this->vaccine,
             'quantity' => $this->quantity,

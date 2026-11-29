@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\VaccineInventoryResource;
 use App\Models\Vaccine;
 use App\Models\VaccineInventory;
+use App\Services\VaccineInventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -46,29 +47,33 @@ class InventoryController extends Controller
             'vaccine_id' => ['required', 'integer', Rule::exists('vaccines', 'id')->where('is_active', true)],
             'quantity' => ['required', 'integer', 'min:1', 'max:100000'],
             'reorder_level' => ['required', 'integer', 'min:0', 'max:100000'],
-            'health_station_id' => ['nullable', 'integer', 'exists:health_stations,id'],
+            'health_station_id' => ['required', 'integer', 'exists:health_stations,id'],
         ]);
-        $stationId = $data['health_station_id'] ?? null;
+        $stationId = $data['health_station_id'];
         $vaccine = Vaccine::findOrFail($data['vaccine_id']);
-        [$stock, $created] = DB::transaction(function () use ($stationId, $vaccine, $data) {
-            $query = VaccineInventory::where('vaccine_id', $vaccine->id);
-            $stationId === null
-                ? $query->whereNull('health_station_id')
-                : $query->where('health_station_id', $stationId);
-            $stock = $query->lockForUpdate()->first();
-            if ($stock) {
-                $stock->increment('quantity', $data['quantity']);
-
-                return [$stock->fresh(), false];
+        [$stock, $created] = DB::transaction(function () use ($stationId, $vaccine, $data, $request) {
+            $stock = VaccineInventory::where('vaccine_id', $vaccine->id)
+                ->where('health_station_id', $stationId)
+                ->lockForUpdate()
+                ->first();
+            $created = ! $stock;
+            if (! $stock) {
+                $stock = VaccineInventory::create([
+                    'health_station_id' => $stationId,
+                    'vaccine_id' => $vaccine->id,
+                    'vaccine' => $vaccine->name,
+                    'quantity' => 0,
+                    'reorder_level' => $data['reorder_level'],
+                ]);
             }
+            $stock = app(VaccineInventoryService::class)->receiveStock(
+                $stock,
+                $data['quantity'],
+                $request->user(),
+                'API inventory replenishment'
+            );
 
-            return [VaccineInventory::create([
-                'health_station_id' => $stationId,
-                'vaccine_id' => $vaccine->id,
-                'vaccine' => $vaccine->name,
-                'quantity' => $data['quantity'],
-                'reorder_level' => $data['reorder_level'],
-            ]), true];
+            return [$stock, $created];
         });
 
         return (new VaccineInventoryResource($stock->load(['healthStation', 'vaccineDefinition'])))
@@ -84,14 +89,18 @@ class InventoryController extends Controller
             'quantity' => ['required', 'integer', 'min:1', 'max:100000'],
         ]);
 
-        $stock = DB::transaction(function () use ($stock, $data) {
+        $stock = DB::transaction(function () use ($stock, $data, $request) {
             $locked = VaccineInventory::whereKey($stock->id)->lockForUpdate()->firstOrFail();
-            $locked->increment('quantity', $data['quantity']);
+            $locked = app(VaccineInventoryService::class)->receiveStock(
+                $locked,
+                $data['quantity'],
+                $request->user(),
+                'API inventory replenishment'
+            );
 
             return $locked->fresh()->load(['healthStation', 'vaccineDefinition']);
         });
 
         return new VaccineInventoryResource($stock);
     }
-
 }

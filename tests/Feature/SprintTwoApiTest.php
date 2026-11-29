@@ -7,9 +7,9 @@ use App\Models\HealthStation;
 use App\Models\HistoricalIndicator;
 use App\Models\ImmunizationRecord;
 use App\Models\User;
+use App\Models\VaccinationSchedule;
 use App\Models\Vaccine;
 use App\Models\VaccineInventory;
-use App\Models\VaccinationSchedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -77,6 +77,14 @@ class SprintTwoApiTest extends TestCase
             'recorded_by' => $bhw->id,
         ]);
         $this->assertDatabaseHas('vaccine_inventory', ['id' => $stock->id, 'quantity' => 1]);
+        $this->assertDatabaseHas('vaccine_inventory_movements', [
+            'vaccine_inventory_id' => $stock->id,
+            'movement_type' => 'ADMINISTRATION',
+            'quantity_change' => -1,
+            'inventory_quantity_before' => 2,
+            'inventory_quantity_after' => 1,
+            'immunization_record_id' => $recordId,
+        ]);
 
         $this->withToken($token)->postJson("/api/v1/patients/{$childId}/immunizations", [
             'vaccine_id' => $vaccine->id,
@@ -344,6 +352,12 @@ class SprintTwoApiTest extends TestCase
         $cho = User::factory()->create(['role' => 'CHO_ADMIN', 'must_change_password' => false]);
         $token = $cho->createToken('cho-inventory-client')->plainTextToken;
         $vaccine = Vaccine::where('name', 'BCG')->firstOrFail();
+
+        $this->withToken($token)->postJson('/api/v1/inventory', [
+            'vaccine_id' => $vaccine->id,
+            'quantity' => 12,
+            'reorder_level' => 3,
+        ])->assertUnprocessable()->assertJsonValidationErrors('health_station_id');
 
         $response = $this->withToken($token)->postJson('/api/v1/inventory', [
             'vaccine_id' => $vaccine->id,
