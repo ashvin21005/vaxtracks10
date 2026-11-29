@@ -9,11 +9,15 @@ use App\Models\SmsNotification;
 use App\Models\VaccinationSchedule;
 use App\Models\Vaccine;
 use App\Models\VaccineInventory;
+use App\Models\VaccineInventoryBatch;
+use App\Services\DemandForecastService;
 use App\Services\EpiScheduleService;
 use App\Services\SkySmsService;
 use App\Services\VaccineInventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -73,14 +77,21 @@ class OperationsWorkflowController extends Controller
                 (int) $data['dose_number'],
                 $data['administered_at']
             );
-            app(VaccineInventoryService::class)->deductDose($child->health_station_id, $vaccine);
-
-            ImmunizationRecord::create($data + [
+            $record = ImmunizationRecord::create($data + [
                 'vaccine_id' => $vaccine->id,
                 'recorded_by' => $request->user()->id,
                 'validation_status' => $validation['status'],
                 'status' => $validation['status'] === 'INVALID' ? 'INVALID' : 'COMPLETED',
             ]);
+            $batch = app(VaccineInventoryService::class)->deductDose(
+                $child->health_station_id,
+                $vaccine,
+                $request->user(),
+                $record
+            );
+            if ($batch) {
+                $record->update(['batch_number' => $batch->batch_code]);
+            }
 
             return $child;
         });
@@ -117,8 +128,17 @@ class OperationsWorkflowController extends Controller
             $data['administered_at'],
             $record
         );
-        DB::transaction(function () use ($record, $data, $vaccine) {
+        DB::transaction(function () use ($record, $data, $vaccine, $targetChild, $request) {
             $oldDose = [(int) $record->child_id, $record->vaccine, (int) $record->dose_number];
+            $stockMove = app(VaccineInventoryService::class)->reassignAdministration(
+                $record,
+                (int) $targetChild->health_station_id,
+                $vaccine,
+                $request->user()
+            );
+            if ($stockMove['moved']) {
+                $data['batch_number'] = $stockMove['batch']?->batch_code;
+            }
             $record->update($data + [
                 'vaccine_id' => $vaccine->id,
                 'date_precision' => 'DAY',
@@ -155,7 +175,8 @@ class OperationsWorkflowController extends Controller
         $this->ensureChildIsInScope($record->child_id);
 
         $child = $record->child;
-        DB::transaction(function () use ($record) {
+        DB::transaction(function () use ($record, $request) {
+            app(VaccineInventoryService::class)->reverseAdministration($record, $request->user());
             $record->delete();
         });
         app(EpiScheduleService::class)->syncChild($child);
@@ -255,31 +276,170 @@ class OperationsWorkflowController extends Controller
         return redirect()->route('schedule.index')->with('success', 'Scheduled dose removed. Sent reminder history was retained.');
     }
 
-    public function inventory(Request $request)
+    public function inventory(Request $request, DemandForecastService $forecasts)
     {
-        $query = VaccineInventory::with(['healthStation', 'vaccineDefinition'])->orderBy('vaccine');
+        $query = VaccineInventory::with(['healthStation', 'vaccineDefinition'])
+            ->withCount(['batches as active_batches_count' => fn ($batches) => $batches
+                ->where('remaining_quantity', '>', 0)
+                ->where(fn ($expiry) => $expiry->whereNull('expires_at')->orWhereDate('expires_at', '>=', today()))])
+            ->withMin(['batches as earliest_expiry' => fn ($batches) => $batches
+                ->where('remaining_quantity', '>', 0)
+                ->whereNotNull('expires_at')
+                ->whereDate('expires_at', '>=', today())], 'expires_at')
+            ->orderBy('vaccine');
         $this->scopeInventoryToUser($query, $request->user());
+
+        $allocationPrefill = null;
+        if ($request->user()->isCho() && $request->hasAny(['health_station_id', 'vaccine_id', 'quantity', 'doses'])) {
+            $request->merge(['quantity' => $request->query('quantity', $request->query('doses'))]);
+            $prefill = $request->validate([
+                'health_station_id' => ['required', 'integer', Rule::exists('health_stations', 'id')],
+                'vaccine_id' => ['required', 'integer', Rule::exists('vaccines', 'id')->where('is_active', true)],
+                'quantity' => ['required', 'integer', 'min:1', 'max:100000'],
+            ]);
+            $vaccinePrefill = Vaccine::whereKey($prefill['vaccine_id'])->where('is_active', true)->firstOrFail();
+            $allocationPrefill = [
+                'health_station_id' => (int) $prefill['health_station_id'],
+                'vaccine_name' => $vaccinePrefill->name,
+                'quantity' => (int) $prefill['quantity'],
+                'batch_number' => $this->suggestBatchCode($vaccinePrefill, (int) $prefill['health_station_id']),
+            ];
+        }
+
         $search = trim((string) $request->query('search', ''));
         $vaccine = $request->query('vaccine');
+        $station = $request->user()->isCho() ? $request->query('station') : null;
         if ($search !== '') {
             $query->where('vaccine', 'like', "%{$search}%");
         }
         if ($vaccine && $this->vaccineNames()->contains($vaccine)) {
             $query->where('vaccine', $vaccine);
         }
-        $summaryQuery = clone $query;
+        if ($station !== null && ctype_digit((string) $station)) {
+            $query->where('health_station_id', (int) $station);
+        }
+
+        $stations = HealthStation::withCount([
+            'children as active_children_count' => fn ($children) => $children->where('status', 'ACTIVE'),
+        ])->orderBy('name')->get();
+        $vaccineCatalog = Vaccine::where('is_active', true)->orderBy('name')->get();
+        $thresholds = $this->inventoryThresholds($stations, $vaccineCatalog, $forecasts);
+        $stocks = $query->get();
+        $expiringCutoff = today()->addDays(60);
+        $largestStationPopulation = max(1, (int) $stations->max('active_children_count'));
+
+        foreach ($stocks as $stock) {
+            $vaccineDefinition = $stock->vaccineDefinition
+                ?? $vaccineCatalog->firstWhere('name', $stock->vaccine);
+            $vaccineId = (int) ($vaccineDefinition?->id ?? $stock->vaccine_id ?? 0);
+            $pairKey = $this->inventoryPairKey(
+                (int) $stock->health_station_id,
+                $vaccineId
+            );
+            $stationPopulation = (int) ($stations->firstWhere('id', $stock->health_station_id)?->active_children_count ?? 0);
+            $populationRatio = min(1, $stationPopulation / $largestStationPopulation);
+            $isBirthDose = in_array(strtolower($stock->vaccine), ['bcg', 'hepatitis b'], true)
+                || $vaccineDefinition?->epi_code === 'HEPB_BIRTH';
+            $fallbackThreshold = $isBirthDose
+                ? 2 + (int) round(4 * $populationRatio)
+                : 15 + (int) round(30 * $populationRatio);
+            $threshold = $thresholds[$pairKey] ?? [
+                'threshold' => $fallbackThreshold,
+                'monthly_demand' => (float) $fallbackThreshold,
+                'recommended_order_qty' => null,
+            ];
+            $stock->setAttribute('dynamic_reorder_level', $threshold['threshold']);
+            $stock->setAttribute('monthly_demand', $threshold['monthly_demand']);
+            $stock->setAttribute('coverage_months', round(
+                (int) $stock->quantity / max(0.1, $threshold['monthly_demand']),
+                1
+            ));
+            $stock->setAttribute('recommended_order_qty', max(
+                0,
+                (int) ($threshold['recommended_order_qty'] ?? ($threshold['threshold'] - (int) $stock->quantity))
+            ));
+            $stock->setAttribute('dynamic_stock_status', (int) $stock->quantity === 0
+                ? 'OUT OF STOCK'
+                : ((int) $stock->quantity <= $threshold['threshold'] ? 'LOW STOCK' : 'IN STOCK'));
+            $earliestExpiryDate = $stock->earliest_expiry !== null
+                ? Carbon::parse($stock->earliest_expiry)
+                : null;
+            $stock->setAttribute('earliest_expiry_date', $earliestExpiryDate);
+            $stock->setAttribute('is_expiring_soon', $earliestExpiryDate !== null
+                && $earliestExpiryDate->lte($expiringCutoff));
+        }
+
+        $summary = [
+            'types' => $stocks->count(),
+            'low' => $stocks->where('dynamic_stock_status', 'LOW STOCK')->count(),
+            'empty' => $stocks->where('dynamic_stock_status', 'OUT OF STOCK')->count(),
+            'expiring' => $stocks->where('is_expiring_soon', true)->count(),
+        ];
+        $status = in_array($request->query('status'), ['all', 'low', 'out', 'expiring'], true)
+            ? $request->query('status')
+            : 'all';
+        $filteredStocks = $stocks->filter(fn (VaccineInventory $stock) => match ($status) {
+            'low' => $stock->dynamic_stock_status === 'LOW STOCK',
+            'out' => $stock->dynamic_stock_status === 'OUT OF STOCK',
+            'expiring' => $stock->is_expiring_soon,
+            default => true,
+        })->values();
+        $perPage = 15;
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $paginatedStocks = new LengthAwarePaginator(
+            $filteredStocks->forPage($page, $perPage)->values(),
+            $filteredStocks->count(),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
+        $existingBatchCodes = VaccineInventoryBatch::query()
+            ->join('vaccine_inventory', 'vaccine_inventory_batches.vaccine_inventory_id', '=', 'vaccine_inventory.id')
+            ->get([
+                'vaccine_inventory.health_station_id',
+                'vaccine_inventory.vaccine_id',
+                'vaccine_inventory_batches.batch_code',
+            ])
+            ->groupBy(fn ($batch) => $this->inventoryPairKey(
+                (int) $batch->health_station_id,
+                (int) $batch->vaccine_id
+            ))
+            ->map(fn ($batches) => $batches->pluck('batch_code')->values());
+        $formVaccine = $vaccineCatalog->firstWhere(
+            'name',
+            old('vaccine', $allocationPrefill['vaccine_name'] ?? null)
+        ) ?? $vaccineCatalog->first();
+        $formStationId = (int) old(
+            'health_station_id',
+            $allocationPrefill['health_station_id'] ?? 0
+        );
+        $formThreshold = $formVaccine
+            ? ($thresholds[$this->inventoryPairKey($formStationId, (int) $formVaccine->id)]['threshold'] ?? 20)
+            : 20;
 
         return view('operations.inventory', [
-            'stocks' => $query->paginate(15)->withQueryString(),
+            'stocks' => $paginatedStocks,
             'search' => $search,
             'vaccine' => $vaccine,
-            'stations' => HealthStation::orderBy('name')->get(),
+            'station' => $station,
+            'status' => $status,
+            'allocationPrefill' => $allocationPrefill,
+            'stations' => $stations,
             'vaccines' => $this->vaccineNames(),
-            'summary' => [
-                'types' => (clone $summaryQuery)->count(),
-                'low' => (clone $summaryQuery)->whereColumn('quantity', '<=', 'reorder_level')->where('quantity', '>', 0)->count(),
-                'empty' => (clone $summaryQuery)->where('quantity', 0)->count(),
-            ],
+            'vaccineCatalog' => $vaccineCatalog,
+            'thresholds' => $thresholds,
+            'existingBatchCodes' => $existingBatchCodes,
+            'suggestedBatchNumber' => $allocationPrefill['batch_number'] ?? (
+                $formVaccine && $formStationId > 0
+                    ? $this->suggestBatchCode($formVaccine, $formStationId)
+                    : ''
+            ),
+            'formVaccineId' => $formVaccine?->id,
+            'formVaccine' => $formVaccine,
+            'formStationId' => $formStationId,
+            'formThreshold' => $formThreshold,
+            'defaultExpiryDate' => today()->addMonths(9)->toDateString(),
+            'summary' => $summary,
         ]);
     }
 
@@ -290,28 +450,35 @@ class OperationsWorkflowController extends Controller
             'vaccine' => ['required', Rule::in($this->vaccineNames()->all())],
             'quantity' => ['required', 'integer', 'min:1', 'max:100000'],
             'reorder_level' => ['required', 'integer', 'min:0', 'max:100000'],
-            'health_station_id' => ['nullable', 'exists:health_stations,id'],
+            'health_station_id' => ['required', 'exists:health_stations,id'],
+            'batch_number' => ['required', 'string', 'max:120'],
+            'expires_at' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
         ]);
-        $stationId = $data['health_station_id'] ?? null;
+        $stationId = $data['health_station_id'];
         $vaccine = Vaccine::where('name', $data['vaccine'])->where('is_active', true)->firstOrFail();
-        DB::transaction(function () use ($data, $vaccine, $stationId) {
-            $stockQuery = VaccineInventory::where('vaccine_id', $vaccine->id);
-            $stationId === null
-                ? $stockQuery->whereNull('health_station_id')
-                : $stockQuery->where('health_station_id', $stationId);
-            $stock = $stockQuery->lockForUpdate()->first();
+        DB::transaction(function () use ($data, $vaccine, $stationId, $request) {
+            $stock = VaccineInventory::where('vaccine_id', $vaccine->id)
+                ->where('health_station_id', $stationId)
+                ->lockForUpdate()
+                ->first();
 
-            if ($stock) {
-                $stock->increment('quantity', $data['quantity']);
-            } else {
-                VaccineInventory::create([
+            if (! $stock) {
+                $stock = VaccineInventory::create([
                     'health_station_id' => $stationId,
                     'vaccine_id' => $vaccine->id,
                     'vaccine' => $vaccine->name,
-                    'quantity' => $data['quantity'],
+                    'quantity' => 0,
                     'reorder_level' => $data['reorder_level'],
                 ]);
             }
+            app(VaccineInventoryService::class)->receiveStock(
+                $stock,
+                $data['quantity'],
+                $request->user(),
+                'CHO inventory replenishment',
+                $data['batch_number'],
+                $data['expires_at']
+            );
         });
 
         return redirect()->route('inventory.index')->with('success', 'Vaccine stock added or replenished.');
@@ -323,10 +490,23 @@ class OperationsWorkflowController extends Controller
         $data = $request->validate([
             'action' => ['required', Rule::in(['add'])],
             'quantity' => ['required', 'integer', 'min:1', 'max:100000'],
+            'batch_number' => ['nullable', 'string', 'max:120'],
+            'expires_at' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
         ]);
-        DB::transaction(function () use ($stock, $data) {
+        DB::transaction(function () use ($stock, $data, $request) {
             $locked = VaccineInventory::whereKey($stock->id)->lockForUpdate()->firstOrFail();
-            $locked->increment('quantity', $data['quantity']);
+            $locked->loadMissing('vaccineDefinition');
+            app(VaccineInventoryService::class)->receiveStock(
+                $locked,
+                $data['quantity'],
+                $request->user(),
+                'CHO inventory replenishment',
+                $data['batch_number'] ?? $this->suggestBatchCode(
+                    $locked->vaccineDefinition,
+                    (int) $locked->health_station_id
+                ),
+                $data['expires_at'] ?? today()->addMonths(9)->toDateString()
+            );
         });
 
         return redirect()->route('inventory.index')->with('success', 'Vaccine stock replenished.');
@@ -632,6 +812,81 @@ class OperationsWorkflowController extends Controller
             ->first();
     }
 
+    private function inventoryThresholds($stations, $vaccines, DemandForecastService $forecasts): array
+    {
+        $forecastByPair = [];
+        if (Cache::has('demand-forecast.v1')) {
+            $forecastByPair = collect($forecasts->forecasts(['horizon' => 1])['forecasts'])
+                ->keyBy(fn (array $row) => $this->inventoryPairKey(
+                    (int) $row['health_station_id'],
+                    (int) $row['vaccine_id']
+                ))
+                ->all();
+        }
+
+        $largestStationPopulation = max(1, (int) $stations->max('active_children_count'));
+        $thresholds = [];
+
+        foreach ($stations as $station) {
+            $populationRatio = min(1, (int) $station->active_children_count / $largestStationPopulation);
+            foreach ($vaccines as $vaccine) {
+                $key = $this->inventoryPairKey((int) $station->id, (int) $vaccine->id);
+                $forecast = $forecastByPair[$key] ?? null;
+                $monthlyDemand = (float) ($forecast['forecast_months'][0]['forecast_demand'] ?? 0);
+
+                if ($monthlyDemand > 0) {
+                    $threshold = max(1, (int) ceil($monthlyDemand));
+                    $recommendedOrder = (int) (
+                        $forecast['recommended_order_qty_by_horizon']['6']
+                        ?? $forecast['recommended_order_qty']
+                        ?? 0
+                    );
+                } else {
+                    $isBirthDose = in_array(strtolower($vaccine->name), ['bcg', 'hepatitis b'], true)
+                        || $vaccine->epi_code === 'HEPB_BIRTH';
+                    $threshold = $isBirthDose
+                        ? 2 + (int) round(4 * $populationRatio)
+                        : 15 + (int) round(30 * $populationRatio);
+                    $monthlyDemand = (float) $threshold;
+                    $recommendedOrder = null;
+                }
+
+                $thresholds[$key] = [
+                    'threshold' => $threshold,
+                    'monthly_demand' => max(0.1, $monthlyDemand),
+                    'recommended_order_qty' => $recommendedOrder,
+                ];
+            }
+        }
+
+        return $thresholds;
+    }
+
+    private function suggestBatchCode(Vaccine $vaccine, int $stationId): string
+    {
+        $vaccineCode = strtoupper(preg_replace('/[^A-Z0-9]+/i', '_', $vaccine->epi_code ?: $vaccine->name) ?? 'VACCINE');
+        $baseCode = sprintf('CHO-TAC-%sQ%d-%s-%d', now()->format('Y'), now()->quarter, trim($vaccineCode, '_'), $stationId);
+        $candidate = $baseCode;
+        $suffix = 2;
+
+        while (VaccineInventoryBatch::query()
+            ->where('batch_code', $candidate)
+            ->whereHas('inventory', fn ($inventory) => $inventory
+                ->where('health_station_id', $stationId)
+                ->where('vaccine_id', $vaccine->id))
+            ->exists()) {
+            $candidate = $baseCode.'-'.$suffix;
+            $suffix++;
+        }
+
+        return $candidate;
+    }
+
+    private function inventoryPairKey(int $stationId, int $vaccineId): string
+    {
+        return $stationId.':'.$vaccineId;
+    }
+
     private function immunizationRules(?ImmunizationRecord $record = null): array
     {
         $uniqueDose = Rule::unique('immunization_records', 'dose_number')
@@ -688,8 +943,6 @@ class OperationsWorkflowController extends Controller
     {
         if ($user->isBhw()) {
             $query->where('health_station_id', $user->health_station_id ?: -1);
-        } elseif (request()->query('station')) {
-            $query->where('health_station_id', request()->query('station'));
         }
     }
 

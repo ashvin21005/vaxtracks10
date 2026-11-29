@@ -20,6 +20,16 @@ class VaccineInventory extends Model
         return $this->belongsTo(Vaccine::class, 'vaccine_id');
     }
 
+    public function batches()
+    {
+        return $this->hasMany(VaccineInventoryBatch::class);
+    }
+
+    public function movements()
+    {
+        return $this->hasMany(VaccineInventoryMovement::class);
+    }
+
     public function getStockStatusAttribute(): string
     {
         if ($this->quantity === 0) {

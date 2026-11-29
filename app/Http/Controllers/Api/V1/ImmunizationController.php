@@ -41,8 +41,6 @@ class ImmunizationController extends Controller
                 (int) $data['dose_number'],
                 $data['administered_at']
             );
-            app(VaccineInventoryService::class)->deductDose($child->health_station_id, $vaccine);
-
             $record = $child->immunizationRecords()->create([
                 'vaccine_id' => $vaccine->id,
                 'vaccine' => $vaccine->name,
@@ -52,6 +50,15 @@ class ImmunizationController extends Controller
                 'validation_status' => $validation['status'],
                 'status' => $validation['status'] === 'INVALID' ? 'INVALID' : 'COMPLETED',
             ]);
+            $batch = app(VaccineInventoryService::class)->deductDose(
+                $child->health_station_id,
+                $vaccine,
+                $request->user(),
+                $record
+            );
+            if ($batch) {
+                $record->update(['batch_number' => $batch->batch_code]);
+            }
 
             return $record;
         });
@@ -87,9 +94,18 @@ class ImmunizationController extends Controller
             $record
         );
 
-        DB::transaction(function () use ($record, $child, $targetChild, $data, $vaccine, $validation) {
+        DB::transaction(function () use ($record, $child, $targetChild, $data, $vaccine, $validation, $request) {
             $oldVaccine = $record->vaccine;
             $oldDoseNumber = (int) $record->dose_number;
+            $stockMove = app(VaccineInventoryService::class)->reassignAdministration(
+                $record,
+                (int) $targetChild->health_station_id,
+                $vaccine,
+                $request->user()
+            );
+            if ($stockMove['moved']) {
+                $record->batch_number = $stockMove['batch']?->batch_code;
+            }
             if (
                 $child->id !== $targetChild->id
                 || $oldVaccine !== $vaccine->name

@@ -133,6 +133,85 @@
     font-size: 1.35rem;
 }
 
+.inventory-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.inventory-kpi {
+    color: inherit;
+    text-decoration: none;
+    transition: box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.inventory-kpi:hover,
+.inventory-kpi:focus-visible {
+    color: inherit;
+    box-shadow: 0 0 0 2px rgba(13, 116, 108, 0.3);
+}
+
+.inventory-kpi--active {
+    background: #effaf8;
+    box-shadow: 0 0 0 2px #0f766e;
+}
+
+.inventory-coverage,
+.inventory-muted {
+    display: block;
+    margin-top: 0.2rem;
+    color: #718087;
+    font-size: 0.72rem;
+}
+
+.inventory-recommendation {
+    padding: 0.24rem 0.42rem;
+    border: 0;
+    border-radius: 999px;
+    background: #e8f4f2;
+    color: #176d68;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.inventory-recommendation:hover,
+.inventory-recommendation:focus-visible {
+    background: #d3ebe7;
+    text-decoration: underline;
+}
+
+.inventory-prefill-highlight {
+    background: rgba(240, 253, 250, 0.3);
+    box-shadow: 0 0 0 2px #0f766e, 0 0 0 7px rgba(13, 148, 136, 0.16);
+    scroll-margin: 2rem;
+}
+
+.inventory-prefill-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 0.8rem 1rem;
+    margin: 0.8rem 0 1rem;
+    border: 1px solid #99d5cc;
+    border-radius: 7px;
+    background: #effaf8;
+    color: #145d58;
+    font-size: 0.88rem;
+}
+
+.inventory-prefill-banner button {
+    flex: 0 0 auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+}
+
 .operations-panel {
     padding: 1.25rem;
 }
@@ -443,4 +522,373 @@
     .operations-filters input,
     .operations-filters select { flex: 1 1 100%; width: 100%; }
     .staff-update-form { align-items: stretch; flex-direction: column; }
+}
+
+.forecast-header {
+    align-items: flex-start;
+}
+
+.forecast-header__actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.forecast-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.forecast-kpi {
+    display: grid;
+    min-width: 0;
+    gap: 0.55rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--vt-border);
+    border-top: 3px solid var(--vt-primary);
+    border-radius: 10px;
+    background: var(--vt-surface);
+}
+
+.forecast-kpi > span {
+    color: var(--vt-text-muted);
+    font-size: 0.8rem;
+    font-weight: 650;
+}
+
+.forecast-kpi small {
+    font-size: 0.72rem;
+    font-weight: 500;
+}
+
+.forecast-kpi > strong {
+    color: var(--vt-text);
+    font-size: 1.7rem;
+    line-height: 1.1;
+}
+
+.forecast-kpi--shortage {
+    border-color: #efc8c3;
+    border-top-color: #dc4c42;
+    background: color-mix(in srgb, #fff 94%, #fee2e2);
+}
+
+.forecast-kpi--shortage > strong {
+    color: #b42318;
+}
+
+.forecast-kpi--order {
+    border-color: #9bd5cd;
+    border-top-color: #0f766e;
+    background: color-mix(in srgb, #0f766e 5%, var(--vt-surface));
+}
+
+.forecast-kpi--order > strong {
+    color: #0f766e;
+}
+
+.forecast-chart-panel {
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+}
+
+.forecast-chart-panel .panel-header {
+    margin-bottom: 0.75rem;
+}
+
+.forecast-chart-panel .panel-title {
+    margin: 0;
+}
+
+.forecast-chart-wrap {
+    position: relative;
+    height: 310px;
+    min-width: 0;
+}
+
+.forecast-chart-wrap canvas {
+    width: 100% !important;
+    height: 100% !important;
+}
+
+.forecast-chart-fallback {
+    margin: 0.5rem 0 0;
+    color: var(--vt-text-muted);
+    font-size: 0.8rem;
+}
+
+.forecast-table-panel {
+    min-width: 0;
+}
+
+.forecast-table-scroll {
+    overflow-x: auto;
+}
+
+.forecast-table {
+    min-width: 1120px;
+}
+
+.forecast-table th {
+    white-space: nowrap;
+}
+
+.forecast-station-cell {
+    min-width: 190px;
+    max-width: 250px;
+    font-weight: 650;
+}
+
+.forecast-confidence {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    padding: 0.3rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.forecast-confidence--high {
+    color: #11633d;
+    background: #dff4e8;
+}
+
+.forecast-confidence--moderate {
+    color: #1d4ed8;
+    background: #e5efff;
+}
+
+.forecast-confidence--low {
+    color: #76500b;
+    background: #fff1cf;
+}
+
+.forecast-confidence--unscored {
+    color: var(--vt-text-muted);
+    background: var(--vt-surface-2);
+}
+
+.forecast-trend {
+    display: block;
+    margin-top: 0.35rem;
+    color: var(--vt-text-muted);
+    font-size: 0.76rem;
+    white-space: nowrap;
+}
+
+.forecast-diagnostics {
+    position: relative;
+    display: inline-block;
+    margin-top: 0.35rem;
+    vertical-align: middle;
+}
+
+.forecast-diagnostics > summary {
+    display: grid;
+    width: 1.2rem;
+    height: 1.2rem;
+    place-items: center;
+    border: 1px solid var(--vt-border);
+    border-radius: 50%;
+    color: var(--vt-text-muted);
+    cursor: pointer;
+    font-size: 0.72rem;
+    font-weight: 750;
+    list-style: none;
+}
+
+.forecast-diagnostics > summary::-webkit-details-marker,
+.forecast-footnote > summary::-webkit-details-marker {
+    display: none;
+}
+
+.forecast-diagnostics__content {
+    min-width: 230px;
+    padding: 0.65rem 0.75rem;
+    margin-top: 0.35rem;
+    border: 1px solid var(--vt-border);
+    border-radius: 7px;
+    background: var(--vt-surface);
+    color: var(--vt-text-muted);
+    font-size: 0.73rem;
+    line-height: 1.55;
+    white-space: normal;
+}
+
+.forecast-diagnostics__content strong {
+    color: var(--vt-text);
+}
+
+.forecast-month-cell {
+    min-width: 74px;
+    color: var(--vt-text);
+    font-size: 0.9rem;
+    font-weight: 750;
+    text-align: center;
+}
+
+.forecast-month-cell--shortage {
+    background: #fff0ed;
+    color: #a12f25;
+}
+
+.forecast-stock-cell,
+.forecast-order-cell {
+    min-width: 155px;
+}
+
+.forecast-stock-cell strong,
+.forecast-order-cell strong,
+.forecast-order-cell span {
+    display: block;
+    white-space: nowrap;
+}
+
+.forecast-order-cell strong {
+    color: var(--vt-text);
+    font-size: 1rem;
+}
+
+.forecast-order-cell span {
+    margin-top: 0.25rem;
+    color: var(--vt-text-muted);
+    font-size: 0.73rem;
+}
+
+.forecast-status-pill {
+    display: inline-block;
+    padding: 0.25rem 0.48rem;
+    margin-top: 0.35rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.forecast-status-pill--shortage {
+    color: #a12f25;
+    background: #fee4e0;
+}
+
+.forecast-status-pill--surplus {
+    color: #17633c;
+    background: #dff4e8;
+}
+
+.forecast-allocation-link {
+    white-space: nowrap;
+}
+
+.forecast-no-action {
+    color: var(--vt-text-muted);
+}
+
+.forecast-footnote {
+    padding-top: 0.8rem;
+    margin-top: 0.8rem;
+    border-top: 1px solid var(--vt-border);
+    color: var(--vt-text-muted);
+    font-size: 0.76rem;
+}
+
+.forecast-footnote > summary {
+    cursor: pointer;
+    font-weight: 650;
+}
+
+.forecast-footnote p {
+    max-width: 75rem;
+    margin: 0.45rem 0 0;
+    line-height: 1.5;
+}
+
+@media (max-width: 1050px) {
+    .forecast-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 760px) {
+    .forecast-header {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .forecast-header__actions {
+        width: 100%;
+    }
+
+    .forecast-header__actions > *,
+    .forecast-header__actions form,
+    .forecast-header__actions .btn {
+        flex: 1;
+    }
+
+    .forecast-kpis {
+        gap: 0.6rem;
+    }
+
+    .forecast-kpi {
+        padding: 0.8rem;
+    }
+
+    .forecast-kpi > strong {
+        font-size: 1.4rem;
+    }
+
+    .forecast-chart-wrap {
+        height: 250px;
+    }
+}
+
+@media (max-width: 420px) {
+    .forecast-kpis {
+        grid-template-columns: 1fr;
+    }
+}
+
+html[data-theme="dark"] .forecast-kpi--shortage {
+    border-color: #703b3a;
+    background: #351f21;
+}
+
+html[data-theme="dark"] .forecast-kpi--shortage > strong,
+html[data-theme="dark"] .forecast-month-cell--shortage,
+html[data-theme="dark"] .forecast-status-pill--shortage {
+    color: #ffaaa1;
+}
+
+html[data-theme="dark"] .forecast-month-cell--shortage,
+html[data-theme="dark"] .forecast-status-pill--shortage {
+    background: #482829;
+}
+
+html[data-theme="dark"] .inventory-kpi--active {
+    border-color: #267c75;
+    background: #183330;
+}
+
+html[data-theme="dark"] .inventory-coverage,
+html[data-theme="dark"] .inventory-muted {
+    color: #a6b6b8;
+}
+
+html[data-theme="dark"] .inventory-recommendation {
+    background: #244541;
+    color: #a9e3dc;
+}
+
+html[data-theme="dark"] .inventory-prefill-highlight {
+    background: rgba(15, 118, 110, 0.12);
+}
+
+html[data-theme="dark"] .inventory-prefill-banner {
+    border-color: #317e76;
+    background: #183330;
+    color: #c1e9e4;
 }

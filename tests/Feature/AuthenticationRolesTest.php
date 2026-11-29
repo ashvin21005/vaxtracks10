@@ -56,6 +56,45 @@ class AuthenticationRolesTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_login_is_locked_after_five_failed_attempts(): void
+    {
+        User::factory()->create([
+            'username' => 'locked.user',
+            'password' => Hash::make('correct-password'),
+            'must_change_password' => false,
+        ]);
+
+        foreach (range(1, 5) as $attempt) {
+            $this->post(route('login.submit'), ['login' => 'locked.user', 'password' => 'wrong-password'])
+                ->assertSessionHasErrors(['login' => 'The provided credentials do not match our records.']);
+        }
+
+        $this->post(route('login.submit'), ['login' => 'locked.user', 'password' => 'correct-password'])
+            ->assertSessionHasErrors('login');
+        $this->assertStringContainsString('Too many login attempts', session('errors')->first('login'));
+        $this->assertGuest();
+    }
+
+    public function test_an_ambiguous_display_name_cannot_sign_in(): void
+    {
+        foreach (['first.shared', 'second.shared'] as $username) {
+            User::factory()->create([
+                'name' => 'Shared Name',
+                'username' => $username,
+                'password' => Hash::make('correct-password'),
+                'must_change_password' => false,
+            ]);
+        }
+
+        $this->post(route('login.submit'), ['login' => 'Shared Name', 'password' => 'correct-password'])
+            ->assertSessionHasErrors('login');
+        $this->assertGuest();
+
+        $this->post(route('login.submit'), ['login' => 'second.shared', 'password' => 'correct-password'])
+            ->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs(User::where('username', 'second.shared')->firstOrFail());
+    }
+
     public function test_deactivated_account_loses_an_existing_session(): void
     {
         $user = User::factory()->create(['role' => 'BHW', 'must_change_password' => false]);

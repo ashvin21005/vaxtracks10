@@ -57,7 +57,9 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
     Route::middleware('role:CHO_ADMIN')->prefix('cho')->name('cho.')->group(function () {
         Route::post('/vaccine-inventory', [OperationsWorkflowController::class, 'storeInventory'])->name('inventory.store');
         Route::post('/vaccine-inventory/{stock}/replenish', [OperationsWorkflowController::class, 'adjustInventory'])->name('inventory.adjust');
+        Route::get('/demand-forecast/export', [ChoMonitoringController::class, 'exportForecast'])->name('forecast.export');
         Route::get('/demand-forecast', [ChoMonitoringController::class, 'forecast'])->name('forecast');
+        Route::post('/demand-forecast/generate', [ChoMonitoringController::class, 'refreshForecast'])->name('forecast.generate');
         Route::get('/stations', [HealthStationController::class, 'index'])->name('stations.index');
         Route::get('/stations/create', [HealthStationController::class, 'create'])->name('stations.create');
         Route::post('/stations', [HealthStationController::class, 'store'])->name('stations.store');

@@ -9,6 +9,47 @@ class BarangaySeeder extends Seeder
 {
     public function run(): void
     {
+        $defaultBarangays = [];
+
+        foreach (range(1, 110) as $number) {
+            $defaultBarangays[] = [
+                'official_name' => "Barangay {$number}",
+                'name' => '',
+            ];
+        }
+
+        foreach ([
+            '3-A', '5-A', '6-A', '8-A', '21-A', '23-A', '35-A', '36-A', '37-A',
+            '42-A', '43-A', '43-B', '44-A', '48-A', '48-B', '50-A', '50-B',
+            '51-A', '52-A', '54-A', '56-A', '59-A', '59-B', '60-A', '62-A',
+            '62-B', '63-A', '64-A', '65-A', '66-A', '83-A', '83-B', '83-C',
+            '84-A', '89-A', '94-A', '95-A', '103-A', '109-A',
+        ] as $suffix) {
+            $defaultBarangays[] = [
+                'official_name' => "Barangay {$suffix}",
+                'name' => '',
+            ];
+        }
+
+        foreach ($defaultBarangays as $barangay) {
+            DB::table('barangays')->insertOrIgnore([
+                'official_name' => $barangay['official_name'],
+                'name' => $barangay['name'],
+                'city' => 'Tacloban City',
+                'province' => 'Leyte',
+                'updated_at' => now(),
+                'created_at' => now(),
+            ]);
+        }
+
+        DB::table('barangays')
+            ->whereIn('official_name', array_column($defaultBarangays, 'official_name'))
+            ->where('name', 'Tacloban City')
+            ->update([
+                'name' => '',
+                'updated_at' => now(),
+            ]);
+
         $barangays = [
 
             // ==========================================

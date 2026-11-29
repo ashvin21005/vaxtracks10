@@ -67,6 +67,20 @@ class SkySmsServiceTest extends TestCase
             && $request['message'] === 'VaxTrack 3-Day Reminder: Maria Santos, Mia Santos is due in 3d ('.today()->addDays(4)->format('M d, Y').') for BCG Dose 1 (Central Health Station). Bring Baby Book.');
     }
 
+    public function test_it_accepts_international_format_numbers_allowed_at_registration(): void
+    {
+        Http::fake(['*' => Http::response(['success' => true], 201)]);
+
+        foreach (['+639171234567', '+63 917 123 4567', '639171234567'] as $contactNumber) {
+            $result = app(SkySmsService::class)->sendNotification($this->makeNotification($contactNumber));
+
+            $this->assertSame('SENT', $result->status, "Expected {$contactNumber} to be accepted.");
+        }
+
+        Http::assertSentCount(3);
+        Http::assertSent(fn (ClientRequest $request) => $request['phone_number'] === '+639171234567');
+    }
+
     public function test_it_rejects_invalid_phone_numbers(): void
     {
         Http::fake(['*' => Http::response(['success' => true], 200)]);
@@ -150,7 +164,7 @@ class SkySmsServiceTest extends TestCase
         $message = app(SkySmsService::class)->buildReminderMessage($notification);
 
         $this->assertLessThanOrEqual(160, mb_strlen($message, 'UTF-8'));
-        $this->assertStringEndsWith('...');
+        $this->assertStringEndsWith('...', $message);
         $this->assertStringNotContainsString('StationStation', $message);
     }
 
