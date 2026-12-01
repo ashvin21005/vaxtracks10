@@ -131,8 +131,6 @@
             const root = document.documentElement;
             const sidebar = document.querySelector('.vt-sidebar');
             const overlay = document.querySelector('[data-sidebar-overlay]');
-            const palette = document.querySelector('[data-command-palette]');
-            const commandInput = document.querySelector('[data-command-input]');
             const closeSidebar = () => {
                 sidebar.classList.remove('is-open');
                 overlay.hidden = true;
@@ -171,23 +169,8 @@
                 window.lucide?.createIcons();
             });
 
-            const openPalette = () => {
-                if (!palette.open) palette.showModal();
-                commandInput?.focus();
-            };
-            document.querySelector('[data-command-open]')?.addEventListener('click', openPalette);
             document.addEventListener('keydown', (event) => {
-                if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-                    event.preventDefault();
-                    openPalette();
-                }
                 if (event.key === 'Escape') closeSidebar();
-            });
-            commandInput?.addEventListener('input', () => {
-                const query = commandInput.value.trim().toLowerCase();
-                document.querySelectorAll('.vt-command__links a').forEach((link) => {
-                    link.hidden = query !== '' && !link.textContent.toLowerCase().includes(query);
-                });
             });
             window.lucide?.createIcons();
         })();

@@ -343,24 +343,7 @@ a {
     display: none;
 }
 
-.vt-search-trigger {
-    display: flex;
-    height: 38px;
-    align-items: center;
-    gap: 0.55rem;
-    padding: 0 0.65rem;
-    border: 1px solid var(--vt-border);
-    border-radius: 11px;
-    color: var(--vt-text-muted);
-    background: var(--vt-surface);
-    cursor: pointer;
-    font-size: 0.76rem;
-}
 
-.vt-search-trigger svg {
-    width: 15px;
-    height: 15px;
-}
 
 kbd {
     padding: 0.13rem 0.32rem;
@@ -464,83 +447,16 @@ kbd {
     backdrop-filter: blur(2px);
 }
 
-.vt-command {
-    width: min(540px, calc(100vw - 2rem));
-    max-height: min(72vh, 580px);
-    padding: 0;
-    overflow: hidden;
-    border: 1px solid var(--vt-border);
-    border-radius: 18px;
-    color: var(--vt-text);
-    background: var(--vt-surface);
-    box-shadow: var(--vt-shadow-lg);
-}
 
-.vt-command::backdrop {
-    background: rgba(4, 17, 24, 0.58);
-    backdrop-filter: blur(3px);
-}
 
-.vt-command__search {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    padding: 0.85rem 1rem;
-    border-bottom: 1px solid var(--vt-border);
-}
 
-.vt-command__search > svg {
-    width: 18px;
-    color: var(--vt-text-muted);
-}
 
-.vt-command__search input {
-    min-width: 0;
-    flex: 1;
-    border: 0;
-    outline: 0;
-    color: var(--vt-text);
-    background: transparent;
-}
 
-.vt-command__search button {
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-}
 
-.vt-command__links {
-    display: grid;
-    max-height: 440px;
-    gap: 0.2rem;
-    overflow: auto;
-    padding: 0.6rem;
-}
 
-.vt-command__links a {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    padding: 0.7rem;
-    border-radius: 9px;
-    color: var(--vt-text);
-    font-size: 0.83rem;
-    text-decoration: none;
-}
 
-.vt-command__links a:hover {
-    background: var(--vt-surface-2);
-}
 
-.vt-command__links svg {
-    width: 17px;
-    color: var(--vt-primary);
-}
 
-.vt-command__links a[hidden] {
-    display: none;
-}
 
 .dashboard-main {
     width: min(100%, 1660px);
@@ -1792,17 +1708,10 @@ kbd {
     }
 
     .vt-topbar__subtitle,
-    .vt-search-trigger span,
-    .vt-search-trigger kbd,
     .vt-user-menu__name {
         display: none;
     }
 
-    .vt-search-trigger {
-        width: 38px;
-        justify-content: center;
-        padding: 0;
-    }
 
     .dashboard-main {
         padding: 1rem 0.8rem 1.5rem;

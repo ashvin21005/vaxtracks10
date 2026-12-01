@@ -20,8 +20,6 @@
         </div>
         <div class="header-actions">
             <a class="btn btn-secondary" href="{{ route('cho.dashboard.export') }}"><i data-lucide="file-down" aria-hidden="true"></i>Export Summary</a>
-            <button class="btn btn-secondary" type="button" data-print-dashboard><i data-lucide="printer" aria-hidden="true"></i>Print</button>
-            <a class="btn btn-secondary" href="{{ route('cho.stations.index') }}">Health stations</a>
             <a class="btn btn-primary" href="{{ route('cho.bhws.create') }}">Add BHW</a>
         </div>
     </div>
@@ -188,7 +186,6 @@
 @push('scripts')
     <script>
         (() => {
-            document.querySelector('[data-print-dashboard]')?.addEventListener('click', () => window.print());
             document.querySelectorAll('[data-row-href]').forEach((row) => {
                 row.addEventListener('click', (event) => {
                     if (event.target.closest('a, button')) return;
