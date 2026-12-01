@@ -11,3 +11,9 @@ Artisan::command('inspire', function () {
 Schedule::command('forecast:generate')
     ->weeklyOn(1, '02:00')
     ->withoutOverlapping();
+
+// Automated daily SMS reminders (time shown to BHWs on SMS Monitoring).
+Schedule::command('sms:send-due')
+    ->dailyAt(config('services.skysms.daily_reminder_time', '08:00'))
+    ->timezone('Asia/Manila')
+    ->withoutOverlapping();

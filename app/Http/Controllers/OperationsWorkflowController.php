@@ -608,6 +608,8 @@ class OperationsWorkflowController extends Controller
                 'pending' => $statusCounts->get('pending', 0),
                 'failed' => $statusCounts->get('failed', 0),
             ],
+            'smsSimulated' => (bool) config('services.skysms.simulate'),
+            'dailyReminderTime' => Carbon::createFromFormat('H:i', (string) config('services.skysms.daily_reminder_time', '08:00'))->format('g:i A'),
         ]);
     }
 

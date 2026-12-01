@@ -892,3 +892,174 @@ html[data-theme="dark"] .inventory-prefill-banner {
     background: #183330;
     color: #c1e9e4;
 }
+/* ----- SMS Monitoring ----- */
+.sms-automation-status {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0.6rem 0 0;
+    padding: 0.3rem 0.75rem;
+    border: 1px solid var(--line, #dce4e8);
+    border-radius: 999px;
+    background: var(--vt-surface-2, #f5f8f9);
+    color: var(--muted, #5a6b70);
+    font-size: 0.8125rem;
+}
+
+.sms-automation-status strong {
+    color: var(--success, #17633c);
+    font-weight: 600;
+}
+
+.sms-automation-status__dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--success, #1f8a52);
+    box-shadow: 0 0 0 3px rgba(31, 138, 82, 0.18);
+}
+
+.sms-automation-status__note {
+    color: var(--warning, #87580b);
+}
+
+.sms-search-form .sms-search-input {
+    min-width: min(100%, 18rem);
+    flex: 1 1 18rem;
+}
+
+.sms-table td {
+    vertical-align: middle;
+}
+
+.sms-stage-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.sms-stage-pills .status-pill {
+    cursor: help;
+    white-space: nowrap;
+}
+
+.sms-row-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.sms-row-actions form {
+    margin: 0;
+}
+
+.sms-row-actions .btn {
+    white-space: nowrap;
+}
+
+.sms-manage-dialog {
+    width: min(94vw, 32rem);
+    max-width: 32rem;
+}
+
+.sms-context-card {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 1rem;
+    margin: 0 0 0.75rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--line, #dce4e8);
+    border-radius: 0.75rem;
+    background: var(--vt-surface-2, #f5f8f9);
+}
+
+.sms-context-card dt {
+    color: var(--muted, #5a6b70);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.sms-context-card dd {
+    display: flex;
+    flex-direction: column;
+    margin: 0.15rem 0 0;
+    overflow-wrap: anywhere;
+}
+
+.sms-context-card dd small {
+    color: var(--muted, #5a6b70);
+}
+
+.sms-stage-cards {
+    display: grid;
+    gap: 0.65rem;
+}
+
+.sms-stage-card {
+    padding: 0.8rem 0.9rem;
+    border: 1px solid var(--line, #dce4e8);
+    border-radius: 0.75rem;
+    background: var(--card, #fff);
+}
+
+.sms-stage-card header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.sms-stage-card header div {
+    display: flex;
+    flex-direction: column;
+}
+
+.sms-stage-card header small,
+.sms-stage-card__meta {
+    color: var(--muted, #5a6b70);
+    font-size: 0.8125rem;
+}
+
+.sms-stage-card__meta {
+    margin: 0.35rem 0 0.6rem;
+}
+
+.sms-stage-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.sms-manage-dialog__footer {
+    justify-content: space-between;
+}
+
+.sms-link-button {
+    border: 0;
+    background: none;
+    color: var(--primary, #19766f);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.sms-link-button:disabled {
+    color: var(--muted, #5a6b70);
+    text-decoration: none;
+}
+
+.sms-manage-dialog[aria-busy="true"] .sms-stage-cards {
+    opacity: 0.65;
+}
+
+@media (max-width: 640px) {
+    .sms-context-card {
+        grid-template-columns: 1fr;
+    }
+
+    .sms-row-actions {
+        flex-wrap: wrap;
+    }
+}

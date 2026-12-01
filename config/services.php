@@ -40,6 +40,8 @@ return [
         'api_key' => env('SKYSMS_API_KEY'),
         // When true, reminders are marked SENT without calling the gateway (no API credits used).
         'simulate' => (bool) env('SMS_SIMULATE', false),
+        // Philippine time (HH:MM) when sms:send-due sends the reminders that fall due that day.
+        'daily_reminder_time' => env('SMS_DAILY_REMINDER_TIME', '08:00'),
     ],
 
 ];
