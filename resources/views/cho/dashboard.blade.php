@@ -60,7 +60,7 @@
         <x-vt-kpi-card label="Overdue Vaccinations" :value="$fmt($stats['missed'])" icon="calendar-x-2" tone="red"
             subtitle="Past the grace period: follow up" :href="route('cho.stations.index')" />
         <x-vt-kpi-card label="Low-Stock Inventory Entries" :value="$fmt($stats['low_stock'])" icon="package-x" tone="red"
-            subtitle="At or below reorder level" :href="route('inventory.index', ['status' => 'low'])" />
+            subtitle="At or below forecast-based reorder level" :href="route('inventory.index', ['status' => 'low'])" />
     </div>
 
     <div class="vt-dashboard-charts">

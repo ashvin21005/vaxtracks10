@@ -1964,7 +1964,17 @@ kbd {
 }
 
 /* ----- CHO Administrative Dashboard ----- */
+.cho-dashboard-header {
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.cho-dashboard-header > div:first-child {
+    flex: 1 1 26rem;
+}
+
 .cho-dashboard-header .header-actions {
+    flex: 0 0 auto;
     flex-wrap: wrap;
 }
 

@@ -6,7 +6,6 @@ use App\Models\Child;
 use App\Models\HealthStation;
 use App\Models\User;
 use App\Models\Vaccine;
-use App\Models\VaccineInventory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -23,7 +22,10 @@ class ChoDashboardService
 
     private const FORECAST_CACHE_KEY = 'demand-forecast.v1';
 
-    public function __construct(private readonly DemandForecastService $forecasts) {}
+    public function __construct(
+        private readonly DemandForecastService $forecasts,
+        private readonly InventoryThresholdService $inventoryThresholds,
+    ) {}
 
     public function summary(): array
     {
@@ -31,6 +33,9 @@ class ChoDashboardService
         $statusCounts = $this->statusCounts($scheduleGroups);
         $stationBarangays = HealthStation::with('barangays')->get();
         $forecastCached = Cache::has(self::FORECAST_CACHE_KEY);
+        // Same demand-based rule as the Vaccine Inventory page, so the counts match when drilling down.
+        $lowStock = $this->inventoryThresholds->classifiedStock()->where('dynamic_stock_status', 'LOW STOCK');
+        $lowStockByStation = $lowStock->countBy('health_station_id');
 
         return [
             'stats' => [
@@ -44,15 +49,16 @@ class ChoDashboardService
                 'upcoming' => $statusCounts['PENDING'] ?? 0,
                 'delayed' => $statusCounts['DUE'] ?? 0,
                 'missed' => $statusCounts['OVERDUE'] ?? 0,
-                'low_stock' => VaccineInventory::whereColumn('quantity', '<=', 'reorder_level')->where('quantity', '>', 0)->count(),
+                'low_stock' => $lowStock->count(),
             ],
             'antigenCoverage' => $this->antigenCoverage($scheduleGroups),
             'outlook' => $this->outlook($forecastCached),
-            'lowStockStations' => HealthStation::with('barangays')
-                ->withCount(['vaccineInventory as low_stock_count' => fn ($query) => $query
-                    ->whereColumn('quantity', '<=', 'reorder_level')->where('quantity', '>', 0)])
-                ->orderByDesc('low_stock_count')->get()
-                ->filter(fn ($station) => $station->low_stock_count > 0)->take(5)->values(),
+            'lowStockStations' => $stationBarangays
+                ->filter(fn ($station) => ($lowStockByStation[$station->id] ?? 0) > 0)
+                ->each(fn ($station) => $station->setAttribute('low_stock_count', $lowStockByStation[$station->id]))
+                ->sortByDesc('low_stock_count')
+                ->take(5)
+                ->values(),
             'criticalShortages' => $forecastCached
                 ? collect($this->forecasts->forecasts(['horizon' => 3])['forecasts'])->where('has_projected_shortage', true)->count()
                 : null,

@@ -3,22 +3,20 @@
 namespace App\Http\Controllers;
 
 use App\Models\Child;
-use App\Models\HealthStation;
 use App\Models\ImmunizationRecord;
 use App\Models\SmsNotification;
 use App\Models\VaccinationSchedule;
 use App\Models\Vaccine;
 use App\Models\VaccineInventory;
 use App\Models\VaccineInventoryBatch;
-use App\Services\DemandForecastService;
 use App\Services\EpiScheduleService;
+use App\Services\InventoryThresholdService;
 use App\Services\SkySmsService;
 use App\Services\SmsSettings;
 use App\Services\VaccineInventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -277,7 +275,7 @@ class OperationsWorkflowController extends Controller
         return redirect()->route('schedule.index')->with('success', 'Scheduled dose removed. Sent reminder history was retained.');
     }
 
-    public function inventory(Request $request, DemandForecastService $forecasts)
+    public function inventory(Request $request, InventoryThresholdService $inventoryThresholds)
     {
         $query = VaccineInventory::with(['healthStation', 'vaccineDefinition'])
             ->withCount(['batches as active_batches_count' => fn ($batches) => $batches
@@ -320,48 +318,14 @@ class OperationsWorkflowController extends Controller
             $query->where('health_station_id', (int) $station);
         }
 
-        $stations = HealthStation::withCount([
-            'children as active_children_count' => fn ($children) => $children->where('status', 'ACTIVE'),
-        ])->orderBy('name')->get();
+        $stations = $inventoryThresholds->stationsWithPopulation();
         $vaccineCatalog = Vaccine::where('is_active', true)->orderBy('name')->get();
-        $thresholds = $this->inventoryThresholds($stations, $vaccineCatalog, $forecasts);
+        $thresholds = $inventoryThresholds->thresholds($stations, $vaccineCatalog);
         $stocks = $query->get();
         $expiringCutoff = today()->addDays(60);
-        $largestStationPopulation = max(1, (int) $stations->max('active_children_count'));
+        $inventoryThresholds->apply($stocks, $stations, $vaccineCatalog, $thresholds);
 
         foreach ($stocks as $stock) {
-            $vaccineDefinition = $stock->vaccineDefinition
-                ?? $vaccineCatalog->firstWhere('name', $stock->vaccine);
-            $vaccineId = (int) ($vaccineDefinition?->id ?? $stock->vaccine_id ?? 0);
-            $pairKey = $this->inventoryPairKey(
-                (int) $stock->health_station_id,
-                $vaccineId
-            );
-            $stationPopulation = (int) ($stations->firstWhere('id', $stock->health_station_id)?->active_children_count ?? 0);
-            $populationRatio = min(1, $stationPopulation / $largestStationPopulation);
-            $isBirthDose = in_array(strtolower($stock->vaccine), ['bcg', 'hepatitis b'], true)
-                || $vaccineDefinition?->epi_code === 'HEPB_BIRTH';
-            $fallbackThreshold = $isBirthDose
-                ? 2 + (int) round(4 * $populationRatio)
-                : 15 + (int) round(30 * $populationRatio);
-            $threshold = $thresholds[$pairKey] ?? [
-                'threshold' => $fallbackThreshold,
-                'monthly_demand' => (float) $fallbackThreshold,
-                'recommended_order_qty' => null,
-            ];
-            $stock->setAttribute('dynamic_reorder_level', $threshold['threshold']);
-            $stock->setAttribute('monthly_demand', $threshold['monthly_demand']);
-            $stock->setAttribute('coverage_months', round(
-                (int) $stock->quantity / max(0.1, $threshold['monthly_demand']),
-                1
-            ));
-            $stock->setAttribute('recommended_order_qty', max(
-                0,
-                (int) ($threshold['recommended_order_qty'] ?? ($threshold['threshold'] - (int) $stock->quantity))
-            ));
-            $stock->setAttribute('dynamic_stock_status', (int) $stock->quantity === 0
-                ? 'OUT OF STOCK'
-                : ((int) $stock->quantity <= $threshold['threshold'] ? 'LOW STOCK' : 'IN STOCK'));
             $earliestExpiryDate = $stock->earliest_expiry !== null
                 ? Carbon::parse($stock->earliest_expiry)
                 : null;
@@ -401,7 +365,7 @@ class OperationsWorkflowController extends Controller
                 'vaccine_inventory.vaccine_id',
                 'vaccine_inventory_batches.batch_code',
             ])
-            ->groupBy(fn ($batch) => $this->inventoryPairKey(
+            ->groupBy(fn ($batch) => $inventoryThresholds->pairKey(
                 (int) $batch->health_station_id,
                 (int) $batch->vaccine_id
             ))
@@ -415,7 +379,7 @@ class OperationsWorkflowController extends Controller
             $allocationPrefill['health_station_id'] ?? 0
         );
         $formThreshold = $formVaccine
-            ? ($thresholds[$this->inventoryPairKey($formStationId, (int) $formVaccine->id)]['threshold'] ?? 20)
+            ? ($thresholds[$inventoryThresholds->pairKey($formStationId, (int) $formVaccine->id)]['threshold'] ?? 20)
             : 20;
 
         return view('operations.inventory', [
@@ -832,56 +796,6 @@ class OperationsWorkflowController extends Controller
             ->first();
     }
 
-    private function inventoryThresholds($stations, $vaccines, DemandForecastService $forecasts): array
-    {
-        $forecastByPair = [];
-        if (Cache::has('demand-forecast.v1')) {
-            $forecastByPair = collect($forecasts->forecasts(['horizon' => 1])['forecasts'])
-                ->keyBy(fn (array $row) => $this->inventoryPairKey(
-                    (int) $row['health_station_id'],
-                    (int) $row['vaccine_id']
-                ))
-                ->all();
-        }
-
-        $largestStationPopulation = max(1, (int) $stations->max('active_children_count'));
-        $thresholds = [];
-
-        foreach ($stations as $station) {
-            $populationRatio = min(1, (int) $station->active_children_count / $largestStationPopulation);
-            foreach ($vaccines as $vaccine) {
-                $key = $this->inventoryPairKey((int) $station->id, (int) $vaccine->id);
-                $forecast = $forecastByPair[$key] ?? null;
-                $monthlyDemand = (float) ($forecast['forecast_months'][0]['forecast_demand'] ?? 0);
-
-                if ($monthlyDemand > 0) {
-                    $threshold = max(1, (int) ceil($monthlyDemand));
-                    $recommendedOrder = (int) (
-                        $forecast['recommended_order_qty_by_horizon']['6']
-                        ?? $forecast['recommended_order_qty']
-                        ?? 0
-                    );
-                } else {
-                    $isBirthDose = in_array(strtolower($vaccine->name), ['bcg', 'hepatitis b'], true)
-                        || $vaccine->epi_code === 'HEPB_BIRTH';
-                    $threshold = $isBirthDose
-                        ? 2 + (int) round(4 * $populationRatio)
-                        : 15 + (int) round(30 * $populationRatio);
-                    $monthlyDemand = (float) $threshold;
-                    $recommendedOrder = null;
-                }
-
-                $thresholds[$key] = [
-                    'threshold' => $threshold,
-                    'monthly_demand' => max(0.1, $monthlyDemand),
-                    'recommended_order_qty' => $recommendedOrder,
-                ];
-            }
-        }
-
-        return $thresholds;
-    }
-
     private function suggestBatchCode(Vaccine $vaccine, int $stationId): string
     {
         $vaccineCode = strtoupper(preg_replace('/[^A-Z0-9]+/i', '_', $vaccine->epi_code ?: $vaccine->name) ?? 'VACCINE');
@@ -900,11 +814,6 @@ class OperationsWorkflowController extends Controller
         }
 
         return $candidate;
-    }
-
-    private function inventoryPairKey(int $stationId, int $vaccineId): string
-    {
-        return $stationId.':'.$vaccineId;
     }
 
     private function immunizationRules(?ImmunizationRecord $record = null): array
