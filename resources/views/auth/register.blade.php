@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>VaxTrack - Create Account</title>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <link rel="stylesheet" href="@versionedAsset('css/app.css')">
 </head>
 <body>
     <div class="split-container">
@@ -119,6 +119,6 @@
             </div>
         </div>
     </div>
-    <script src="{{ asset('js/password-visibility.js') }}"></script>
+    <script src="@versionedAsset('js/password-visibility.js')"></script>
 </body>
 </html>

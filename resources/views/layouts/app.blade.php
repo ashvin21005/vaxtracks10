@@ -13,11 +13,11 @@
             document.documentElement.setAttribute('data-theme', theme);
         })();
     </script>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/patients.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/operations.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/vt-ui.css') }}">
+    <link rel="stylesheet" href="@versionedAsset('css/app.css')">
+    <link rel="stylesheet" href="@versionedAsset('css/dashboard.css')">
+    <link rel="stylesheet" href="@versionedAsset('css/patients.css')">
+    <link rel="stylesheet" href="@versionedAsset('css/operations.css')">
+    <link rel="stylesheet" href="@versionedAsset('css/vt-ui.css')">
 </head>
 <body class="dashboard-body">
     @php($currentUser = auth()->user())
@@ -192,10 +192,10 @@
             window.lucide?.createIcons();
         })();
     </script>
-    <script src="{{ asset('js/password-visibility.js') }}"></script>
-    <script src="{{ asset('js/auto-submit-filters.js') }}"></script>
-    <script src="{{ asset('js/api-workflows.js') }}"></script>
-    <script src="{{ asset('js/workflow-modals.js') }}"></script>
+    <script src="@versionedAsset('js/password-visibility.js')"></script>
+    <script src="@versionedAsset('js/auto-submit-filters.js')"></script>
+    <script src="@versionedAsset('js/api-workflows.js')"></script>
+    <script src="@versionedAsset('js/workflow-modals.js')"></script>
     @stack('scripts')
 </body>
 </html>

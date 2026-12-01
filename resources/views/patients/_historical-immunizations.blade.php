@@ -74,4 +74,4 @@
         </fieldset>
     </template>
 </section>
-<script src="{{ asset('js/historical-immunizations.js') }}" defer></script>
+<script src="@versionedAsset('js/historical-immunizations.js')" defer></script>

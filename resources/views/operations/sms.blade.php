@@ -239,5 +239,5 @@
             </div>
         </article>
     </template>
-    <script src="{{ asset('js/operations-sms.js') }}" defer></script>
+    <script src="@versionedAsset('js/operations-sms.js')" defer></script>
 @endsection

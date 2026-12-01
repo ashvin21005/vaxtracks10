@@ -217,5 +217,5 @@
         </div>
     @endif
 
-    <script src="{{ asset('js/operations-inventory.js') }}" defer></script>
+    <script src="@versionedAsset('js/operations-inventory.js')" defer></script>
 @endsection

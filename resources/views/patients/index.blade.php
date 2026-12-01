@@ -138,5 +138,5 @@
             </div>
         </div>
     </dialog>
-    <script src="{{ asset('js/patient-registration.js') }}" defer></script>
+    <script src="@versionedAsset('js/patient-registration.js')" defer></script>
 @endsection
