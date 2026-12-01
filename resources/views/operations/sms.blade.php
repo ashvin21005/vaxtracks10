@@ -44,37 +44,40 @@
         </a>
     </section>
     <section class="panel operations-panel">
-        <div class="operations-toolbar">
-            <div>
-                <h2 class="panel-title">Reminder queue</h2>
-                <span class="operations-count">{{ $groupedReminders->total() }} scheduled doses</span>
-            </div>
-            <div>
-                <nav class="operations-filters" aria-label="Reminder workflow">
+        <div class="sms-queue-header">
+            <div class="sms-queue-header__row">
+                <div>
+                    <h2 class="panel-title">Reminder queue</h2>
+                    <span class="operations-count">{{ number_format($groupedReminders->total()) }} scheduled doses</span>
+                </div>
+                <nav class="sms-queue-tabs" aria-label="Reminder workflow">
                     @foreach (['due_soon' => 'Due Soon — Next 7 Days', 'all' => 'All Scheduled', 'sent' => 'Sent', 'failed' => 'Undelivered'] as $tabName => $label)
                         <a class="btn btn-sm {{ $tab === $tabName ? 'btn-primary' : 'btn-secondary' }}"
                             href="{{ route('sms.index', ['tab' => $tabName, 'search' => $search !== '' ? $search : null, 'status' => $status ?: null, 'reminder' => $reminder]) }}"
                             @if ($tab === $tabName) aria-current="page" @endif>{{ $label }}</a>
                     @endforeach
                 </nav>
-                <form method="GET" class="operations-filters sms-search-form">
-                    <input type="hidden" name="tab" value="{{ $tab }}">
-                    <input class="sms-search-input" type="search" name="search" value="{{ $search }}" placeholder="Search child, guardian, or phone..." aria-label="Search SMS reminders">
-                    <select name="status" aria-label="Filter SMS status">
-                        <option value="">All statuses</option>
-                        @foreach (['PENDING', 'SENT', 'FAILED'] as $option)
-                            <option value="{{ $option }}" @selected($status === $option)>{{ $statusLabels[$option] }}</option>
-                        @endforeach
-                    </select>
-                    <select name="reminder" aria-label="Filter reminder stage">
-                        <option value="">All stages</option>
-                        @foreach ([7, 3, 1] as $days)
-                            <option value="{{ $days }}" @selected($reminder === $days)>{{ $stageLabels[$days] }}</option>
-                        @endforeach
-                    </select>
-                    <button class="btn btn-secondary" type="submit">Search</button>
-                </form>
             </div>
+            <form method="GET" class="sms-queue-search" role="search">
+                <input type="hidden" name="tab" value="{{ $tab }}">
+                <input class="sms-queue-search__input" type="search" name="search" value="{{ $search }}" placeholder="Search child, guardian, or phone..." aria-label="Search SMS reminders">
+                <select class="sms-queue-search__status" name="status" aria-label="Filter SMS status">
+                    <option value="">All statuses</option>
+                    @foreach (['PENDING', 'SENT', 'FAILED'] as $option)
+                        <option value="{{ $option }}" @selected($status === $option)>{{ $statusLabels[$option] }}</option>
+                    @endforeach
+                </select>
+                <select class="sms-queue-search__stage" name="reminder" aria-label="Filter reminder stage">
+                    <option value="">All stages</option>
+                    @foreach ([7, 3, 1] as $days)
+                        <option value="{{ $days }}" @selected($reminder === $days)>{{ $stageLabels[$days] }}</option>
+                    @endforeach
+                </select>
+                <button class="sms-queue-search__submit" type="submit">Search</button>
+                @if ($search !== '' || $status || $reminder)
+                    <a class="sms-queue-search__reset" href="{{ route('sms.index', ['tab' => $tab]) }}">Reset</a>
+                @endif
+            </form>
         </div>
         @if ($manualSmsControls)
         <div class="operations-toolbar">
