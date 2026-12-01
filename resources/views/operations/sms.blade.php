@@ -21,15 +21,14 @@
                 @else
                     <span class="sms-automation-status__live">· Live SMS API: ON ({{ $smsSentToday }}/{{ $dailySmsLimit }} sent today)</span>
                 @endif
+                @if ($manualSmsControls)
+                    <span class="sms-automation-status__manual">· Manual Testing Controls: ON</span>
+                @else
+                    <span>· Manual Controls: Hidden (Auto-only)</span>
+                @endif
             </p>
         </div>
     </div>
-    @unless ($manualSmsControls)
-        <div class="alert-info sms-readonly-notice" role="status">
-            Manual SMS controls are turned off. Reminders are sent automatically at {{ $dailyReminderTime }}, so this page is read-only.
-            Manage visits from <a href="{{ route('schedule.index') }}">Vaccination Schedule</a>.
-        </div>
-    @endunless
     @if ($errors->has('sms'))
         <div class="alert-error" role="alert">{{ $errors->first('sms') }}</div>
     @endif

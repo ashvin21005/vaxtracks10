@@ -1068,17 +1068,6 @@ html[data-theme="dark"] .inventory-prefill-banner {
     color: var(--success, #17633c);
     font-weight: 600;
 }
-
-.sms-readonly-notice {
-    margin-bottom: 1rem;
-    padding: 0.75rem 1rem;
-    border: 1px solid var(--line, #dce4e8);
-    border-left: 4px solid var(--primary, #19766f);
-    border-radius: 0.5rem;
-    background: var(--vt-surface-2, #f5f8f9);
-    color: var(--text, #172b2d);
-}
-
 /* ----- Settings: SMS reminder toggles ----- */
 .sms-settings-panel {
     margin-top: 1.5rem;
@@ -1194,4 +1183,9 @@ html[data-theme="dark"] .inventory-prefill-banner {
 .vt-setting-summary dd {
     margin: 0.15rem 0 0;
     color: var(--muted, #5a6b70);
+}
+
+.sms-automation-status__manual {
+    color: var(--warning, #87580b);
+    font-weight: 600;
 }

@@ -68,11 +68,7 @@
                     <strong>{{ $stats['total_registered'] }}</strong>
                 </div>
             </div>
-            @if (app(\App\Services\SmsSettings::class)->manualTestingEnabled())
-                <a href="{{ route('sms.index') }}" class="btn btn-secondary">View SMS monitoring</a>
-            @else
-                <a href="{{ route('schedule.index') }}" class="btn btn-secondary">View vaccination schedule</a>
-            @endif
+            <a href="{{ route('sms.index') }}" class="btn btn-secondary">View SMS monitoring</a>
         </div>
     </div>
 

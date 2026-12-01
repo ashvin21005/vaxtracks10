@@ -68,30 +68,43 @@ class SmsSettingsTest extends TestCase
             ->assertDontSee('Save SMS settings');
     }
 
-    public function test_bhw_sms_monitoring_is_hidden_and_read_only_while_manual_controls_are_off(): void
+    public function test_sms_monitoring_stays_visible_as_a_log_and_only_manual_controls_toggle(): void
     {
         [$bhw, $reminder] = $this->makeBhwAndReminder();
 
-        $this->actingAs($bhw)->get(route('bhw.dashboard'))->assertOk()
-            ->assertDontSee('SMS Monitoring')
-            ->assertSee('Vaccination Schedule');
+        // OFF (default): link and delivery log visible; manual tools hidden; manual endpoints refused.
+        $this->actingAs($bhw)->get(route('bhw.dashboard'))->assertOk()->assertSee('SMS Monitoring');
         $this->actingAs($bhw)->get(route('sms.index', ['tab' => 'all']))->assertOk()
-            ->assertSee('Manual SMS controls are turned off')
-            ->assertSee('Automated Daily Reminders')
+            ->assertSee('SMS Monitoring')
+            ->assertSee('Undelivered')
+            ->assertSee('Due Soon — Next 7 Days', false)
+            ->assertSee('Patient &amp; Guardian', false)
+            ->assertSee('Reminder Stages')
+            ->assertSee('7d: Scheduled')
+            ->assertSee('Manual Controls: Hidden (Auto-only)')
             ->assertDontSee('Manage Reminders')
             ->assertDontSee('Send Next SMS')
-            ->assertDontSee('data-sms-bulk-checkbox', false);
+            ->assertDontSee('Send Next Reminder')
+            ->assertDontSee('data-sms-bulk-checkbox', false)
+            ->assertDontSee('<th scope="col">Action</th>', false);
         $this->actingAs($bhw)->postJson(route('sms.send', $reminder))->assertForbidden();
+        $this->actingAs($bhw)->postJson(route('sms.bulk-send'), ['notification_ids' => [$reminder->id]])->assertForbidden();
         $this->actingAs($bhw)->patchJson(route('sms.update', $reminder), ['status' => 'SENT'])->assertForbidden();
         $this->assertSame('PENDING', $reminder->fresh()->status);
         Http::assertNothingSent();
 
+        // ON: the same page gains the checkbox column, bulk bar, Action column and modal.
         app(SmsSettings::class)->update([SmsSettings::MANUAL_TESTING => true, SmsSettings::API_ENABLED => false]);
 
-        $this->actingAs($bhw)->get(route('bhw.dashboard'))->assertSee('SMS Monitoring');
         $this->actingAs($bhw)->get(route('sms.index', ['tab' => 'all']))
+            ->assertSee('Manual Testing Controls: ON')
+            ->assertSee('Live SMS API: OFF (Simulation Mode)')
             ->assertSee('Manage Reminders')
-            ->assertSee('Live SMS API: OFF (Simulation Mode)');
+            ->assertSee('Send Next SMS')
+            ->assertSee('Send Next Reminder')
+            ->assertSee('data-sms-bulk-checkbox', false)
+            ->assertSee('<th scope="col">Action</th>', false);
+        $this->actingAs($bhw)->postJson(route('sms.send', $reminder))->assertOk();
     }
 
     public function test_live_api_switch_off_simulates_even_when_env_would_send(): void

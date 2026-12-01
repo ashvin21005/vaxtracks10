@@ -59,7 +59,7 @@
         @else
             <dl class="vt-setting-summary">
                 <div><dt>Live SMS API Gateway</dt><dd>{{ $smsApiEnabled ? 'ON: real SMS reminders are sent' : 'OFF: Credit-Saver Simulation Mode (0 credits used)' }}</dd></div>
-                <div><dt>Manual SMS Reminder Controls</dt><dd>{{ $manualSmsControls ? 'ON: SMS Monitoring is available in your sidebar' : 'OFF: reminders are handled automatically' }}</dd></div>
+                <div><dt>Manual SMS Reminder Controls</dt><dd>{{ $manualSmsControls ? 'ON: send and override tools are shown in SMS Monitoring' : 'OFF: SMS Monitoring shows the delivery log only; reminders are handled automatically' }}</dd></div>
                 <div><dt>Daily SMS Credit Limit</dt><dd>{{ $dailySmsLimit }} messages/day</dd></div>
             </dl>
             <p class="form-preview-note">Only CHO administrators can change these settings.</p>

@@ -15,8 +15,7 @@
         </button>
         {{-- This view has no unread-count value; do not show a fabricated notification badge. --}}
         @if ($currentUser->isBhw())
-            @php($manualSmsControls = app(\App\Services\SmsSettings::class)->manualTestingEnabled())
-            <a class="vt-icon-button" href="{{ $manualSmsControls ? route('sms.index') : route('schedule.index') }}" aria-label="{{ $manualSmsControls ? 'Notifications and SMS monitoring' : 'Notifications and vaccination schedule' }}">
+            <a class="vt-icon-button" href="{{ route('sms.index') }}" aria-label="Notifications and SMS monitoring">
                 <i data-lucide="bell" aria-hidden="true"></i>
             </a>
         @endif
@@ -62,7 +61,7 @@
             <a href="{{ route('cho.bhws.index') }}"><i data-lucide="users" aria-hidden="true"></i>BHW Accounts</a>
             <a href="{{ route('cho.vaccines.index') }}"><i data-lucide="list-checks" aria-hidden="true"></i>Vaccine Master List</a>
         @endif
-        @if ($currentUser->isBhw() && app(\App\Services\SmsSettings::class)->manualTestingEnabled())
+        @if ($currentUser->isBhw())
             <a href="{{ route('sms.index') }}"><i data-lucide="message-square" aria-hidden="true"></i>SMS Monitoring</a>
         @endif
         <a href="{{ route('settings.edit') }}"><i data-lucide="settings" aria-hidden="true"></i>Settings</a>
