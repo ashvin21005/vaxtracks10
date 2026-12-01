@@ -13,6 +13,7 @@ use App\Models\VaccineInventoryBatch;
 use App\Services\DemandForecastService;
 use App\Services\EpiScheduleService;
 use App\Services\SkySmsService;
+use App\Services\SmsSettings;
 use App\Services\VaccineInventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -512,7 +513,7 @@ class OperationsWorkflowController extends Controller
         return redirect()->route('inventory.index')->with('success', 'Vaccine stock replenished.');
     }
 
-    public function sms(Request $request)
+    public function sms(Request $request, SmsSettings $smsSettings)
     {
         $query = SmsNotification::with(['child.guardian', 'child.healthStation', 'schedule'])
             ->orderBy('scheduled_date', 'asc')
@@ -608,13 +609,17 @@ class OperationsWorkflowController extends Controller
                 'pending' => $statusCounts->get('pending', 0),
                 'failed' => $statusCounts->get('failed', 0),
             ],
-            'smsSimulated' => (bool) config('services.skysms.simulate'),
+            'smsSimulated' => ! $smsSettings->apiEnabled(),
+            'manualSmsControls' => $smsSettings->manualTestingEnabled(),
+            'dailySmsLimit' => $smsSettings->dailyLimit(),
+            'smsSentToday' => $smsSettings->sendsToday(),
             'dailyReminderTime' => Carbon::createFromFormat('H:i', (string) config('services.skysms.daily_reminder_time', '08:00'))->format('g:i A'),
         ]);
     }
 
     public function updateSmsStatus(Request $request, SmsNotification $notification)
     {
+        $this->ensureManualSmsControlsEnabled();
         $this->ensureChildIsInScope($notification->child_id);
         $data = $request->validate(['status' => ['required', Rule::in(['SENT', 'PENDING', 'FAILED'])]]);
         $notification->update([
@@ -638,6 +643,7 @@ class OperationsWorkflowController extends Controller
 
     public function sendSms(Request $request, SmsNotification $notification, SkySmsService $skySms)
     {
+        $this->ensureManualSmsControlsEnabled();
         $this->ensureChildIsInScope($notification->child_id);
         $notification = $skySms->sendNotification($notification);
         $message = $notification->status === 'SENT'
@@ -660,6 +666,7 @@ class OperationsWorkflowController extends Controller
 
     public function resendSms(Request $request, SmsNotification $notification, SkySmsService $skySms)
     {
+        $this->ensureManualSmsControlsEnabled();
         $this->ensureChildIsInScope($notification->child_id);
         $notification = $skySms->resendNotification($notification);
         $message = $notification->status === 'SENT'
@@ -682,6 +689,7 @@ class OperationsWorkflowController extends Controller
 
     public function bulkSendSms(Request $request, SkySmsService $skySms)
     {
+        $this->ensureManualSmsControlsEnabled();
         $data = $request->validate([
             'notification_ids' => ['required', 'array', 'min:1', 'max:15'],
             'notification_ids.*' => ['required', 'integer', 'distinct', 'exists:sms_notifications,id'],
@@ -718,6 +726,7 @@ class OperationsWorkflowController extends Controller
 
     public function bulkUpdateSmsStatus(Request $request)
     {
+        $this->ensureManualSmsControlsEnabled();
         $data = $request->validate([
             'notification_ids' => ['required', 'array', 'min:1', 'max:15'],
             'notification_ids.*' => ['required', 'integer', 'distinct', 'exists:sms_notifications,id'],
@@ -781,6 +790,15 @@ class OperationsWorkflowController extends Controller
         }
 
         return redirect()->back()->with('success', $message);
+    }
+
+    private function ensureManualSmsControlsEnabled(): void
+    {
+        abort_unless(
+            app(SmsSettings::class)->manualTestingEnabled(),
+            403,
+            'Manual SMS controls are turned off. Reminders are sent automatically; ask your CHO administrator to enable manual controls in Settings.'
+        );
     }
 
     private function smsGroupKey(SmsNotification $notification): string

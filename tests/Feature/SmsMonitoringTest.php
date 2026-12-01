@@ -8,6 +8,7 @@ use App\Models\HealthStation;
 use App\Models\SmsNotification;
 use App\Models\User;
 use App\Models\VaccinationSchedule;
+use App\Services\SmsSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -16,6 +17,13 @@ use Tests\TestCase;
 class SmsMonitoringTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // These tests cover the manual SMS tools, which CHO admins switch on in Settings.
+        app(SmsSettings::class)->update([SmsSettings::MANUAL_TESTING => true]);
+    }
 
     public function test_sms_reminders_are_grouped_and_filtered_by_workflow_tab(): void
     {

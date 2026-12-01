@@ -9,6 +9,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HealthStationController;
 use App\Http\Controllers\OperationsWorkflowController;
 use App\Http\Controllers\PatientController;
+use App\Http\Controllers\SystemSettingsController;
 use App\Http\Controllers\VaccineManagementController;
 
 Route::get('/', function () {
@@ -72,6 +73,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::post('/bhws', [BhwManagementController::class, 'store'])->name('bhws.store');
         Route::patch('/bhws/{user}', [BhwManagementController::class, 'update'])->name('bhws.update');
         Route::delete('/bhws/{user}', [BhwManagementController::class, 'destroy'])->name('bhws.destroy');
+        Route::put('/settings/sms', [SystemSettingsController::class, 'updateSms'])->name('settings.sms.update');
         Route::get('/vaccines', [VaccineManagementController::class, 'index'])->name('vaccines.index');
         Route::get('/vaccines/create', [VaccineManagementController::class, 'create'])->name('vaccines.create');
         Route::post('/vaccines', [VaccineManagementController::class, 'store'])->name('vaccines.store');

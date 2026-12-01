@@ -52,7 +52,9 @@
                     <div class="sidebar-nav">
                         @if ($currentUser->isBhw())
                             <x-vt-sidebar-link :href="route('schedule.index')" icon="calendar-days" label="Vaccination Schedule" :active="request()->routeIs('schedule.*')" />
-                            <x-vt-sidebar-link :href="route('sms.index')" icon="message-square" label="SMS Monitoring" :active="request()->routeIs('sms.*')" />
+                            @if (app(\App\Services\SmsSettings::class)->manualTestingEnabled())
+                                <x-vt-sidebar-link :href="route('sms.index')" icon="message-square" label="SMS Monitoring" :active="request()->routeIs('sms.*')" />
+                            @endif
                         @endif
                         <x-vt-sidebar-link :href="route('inventory.index')" icon="boxes" label="Vaccine Inventory" :active="request()->routeIs('inventory.*')" />
                         @if ($currentUser->isCho())

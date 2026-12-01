@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\SmsSettings;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 
@@ -12,7 +13,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // One instance per request/job, so SMS settings are read from the database once per request.
+        $this->app->scoped(SmsSettings::class);
     }
 
     /**

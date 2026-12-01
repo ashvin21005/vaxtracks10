@@ -68,6 +68,10 @@ class SkySmsService
             return $this->sendSmsPayload($notification, $phoneNumber, $baseUrl, $apiKey);
         }
 
+        if ($limited = $this->dailyLimitReached($notification)) {
+            return $limited;
+        }
+
         try {
             if (! empty($notification->gateway_message_id)) {
                 $response = Http::timeout(15)
@@ -135,7 +139,21 @@ class SkySmsService
 
     public function isSimulating(): bool
     {
-        return (bool) config('services.skysms.simulate', false);
+        return ! app(SmsSettings::class)->apiEnabled();
+    }
+
+    /** Fails the reminder, without calling the gateway, once today's live SMS limit is used up. */
+    private function dailyLimitReached(SmsNotification $notification): ?SmsNotification
+    {
+        $settings = app(SmsSettings::class);
+        if ($settings->reserveGatewaySend()) {
+            return null;
+        }
+
+        return $this->markFailed($notification, sprintf(
+            'Daily SMS limit of %d reached; no credits were used. Raise the limit in Settings or send again tomorrow.',
+            $settings->dailyLimit()
+        ));
     }
 
     private function markSimulatedSent(SmsNotification $notification): SmsNotification
@@ -167,6 +185,10 @@ class SkySmsService
         $apiKey = trim($apiKey);
 
         $message = $this->buildReminderMessage($notification);
+
+        if ($limited = $this->dailyLimitReached($notification)) {
+            return $limited;
+        }
 
         try {
             $response = Http::timeout(15)

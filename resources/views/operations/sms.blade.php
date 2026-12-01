@@ -17,11 +17,19 @@
                 <span class="sms-automation-status__dot" aria-hidden="true"></span>
                 Automated Daily Reminders: <strong>Active ({{ $dailyReminderTime }})</strong>
                 @if ($smsSimulated)
-                    <span class="sms-automation-status__note">· SMS simulation on, no texts are sent</span>
+                    <span class="sms-automation-status__note">· Live SMS API: OFF (Simulation Mode)</span>
+                @else
+                    <span class="sms-automation-status__live">· Live SMS API: ON ({{ $smsSentToday }}/{{ $dailySmsLimit }} sent today)</span>
                 @endif
             </p>
         </div>
     </div>
+    @unless ($manualSmsControls)
+        <div class="alert-info sms-readonly-notice" role="status">
+            Manual SMS controls are turned off. Reminders are sent automatically at {{ $dailyReminderTime }}, so this page is read-only.
+            Manage visits from <a href="{{ route('schedule.index') }}">Vaccination Schedule</a>.
+        </div>
+    @endunless
     @if ($errors->has('sms'))
         <div class="alert-error" role="alert">{{ $errors->first('sms') }}</div>
     @endif
@@ -69,6 +77,7 @@
                 </form>
             </div>
         </div>
+        @if ($manualSmsControls)
         <div class="operations-toolbar">
             <p class="operations-count" data-sms-feedback role="status" aria-live="polite"></p>
             <form id="sms-bulk-send-form" method="POST" action="{{ route('sms.bulk-send') }}" data-sms-bulk-send-form>
@@ -77,17 +86,18 @@
                     title="Select rows, then send each one's next scheduled reminder by SMS (up to 15 at a time).">Send Next Reminder</button>
             </form>
         </div>
+        @endif
         @if ($groupedReminders->count())
             <div class="table-scroll">
                 <table class="data-table operations-table sms-table">
                     <thead>
                         <tr>
-                            <th scope="col"><span class="sr-only">Select</span></th>
+                            @if ($manualSmsControls)<th scope="col"><span class="sr-only">Select</span></th>@endif
                             <th scope="col">Patient &amp; Guardian</th>
                             <th scope="col">Vaccine &amp; Dose</th>
                             <th scope="col">Scheduled Date</th>
                             <th scope="col">Reminder Stages</th>
-                            <th scope="col">Action</th>
+                            @if ($manualSmsControls)<th scope="col">Action</th>@endif
                         </tr>
                     </thead>
                     <tbody>
@@ -123,6 +133,7 @@
                                 ];
                             @endphp
                             <tr data-sms-row="{{ $group->key }}">
+                                @if ($manualSmsControls)
                                 <td>
                                     <input type="checkbox" name="notification_ids[]" form="sms-bulk-send-form"
                                         value="{{ $group->next_send_notification?->id }}"
@@ -130,6 +141,7 @@
                                         data-sms-bulk-checkbox
                                         @disabled(! $group->next_send_notification)>
                                 </td>
+                                @endif
                                 <td>
                                     <a href="{{ route('patients.show', $group->child) }}">{{ $group->child->full_name }}</a>
                                     <small>{{ $group->child->baby_book_id }}</small>
@@ -171,6 +183,7 @@
                                         @endforeach
                                     </div>
                                 </td>
+                                @if ($manualSmsControls)
                                 <td>
                                     <div class="sms-row-actions">
                                         <form method="POST" action="{{ $group->next_send_notification?->status === 'FAILED' ? route('sms.resend', $actionNotification) : route('sms.send', $actionNotification) }}" data-sms-send-form data-sms-next-form>
@@ -183,6 +196,7 @@
                                             data-sms-group="{{ json_encode($rowPayload) }}">Manage Reminders</button>
                                     </div>
                                 </td>
+                                @endif
                             </tr>
                         @endforeach
                     </tbody>
@@ -196,7 +210,9 @@
             <div class="operations-empty"><strong>No reminders found</strong><span>Create a vaccination schedule to queue 7-, 3-, and 1-day reminders.</span></div>
         @endif
     </section>
-    <p class="form-preview-note">Reminders that fall due each day are sent automatically at {{ $dailyReminderTime }}. Use "Send Next SMS" or "Manage Reminders" to send, record, or correct a stage yourself.</p>
+    <p class="form-preview-note">Reminders that fall due each day are sent automatically at {{ $dailyReminderTime }}.@if ($manualSmsControls) Use "Send Next SMS" or "Manage Reminders" to send, record, or correct a stage yourself.@endif</p>
+
+    @if ($manualSmsControls)
 
     <dialog class="workflow-dialog sms-manage-dialog" data-sms-manage-dialog aria-labelledby="sms-manage-title">
         <div class="workflow-dialog__header">
@@ -240,4 +256,5 @@
         </article>
     </template>
     <script src="@versionedAsset('js/operations-sms.js')" defer></script>
+    @endif
 @endsection
