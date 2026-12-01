@@ -36,6 +36,10 @@ class SkySmsService
     {
         $notification->loadMissing(['child.guardian', 'child.healthStation', 'schedule']);
 
+        if ($this->isSimulating()) {
+            return $this->markSimulatedSent($notification);
+        }
+
         $baseUrl = rtrim((string) config('services.skysms.base_url'), '/');
         $apiKey = config('services.skysms.api_key');
         if ($baseUrl === '' || ! is_string($apiKey) || trim($apiKey) === '') {
@@ -129,8 +133,32 @@ class SkySmsService
         return $message;
     }
 
+    public function isSimulating(): bool
+    {
+        return (bool) config('services.skysms.simulate', false);
+    }
+
+    private function markSimulatedSent(SmsNotification $notification): SmsNotification
+    {
+        $notification->update([
+            'status' => 'SENT',
+            'sent_at' => now(),
+            'failure_reason' => null,
+        ]);
+        Log::info('SMS_SIMULATE is on; reminder marked sent without calling SkySMS.', [
+            'sms_notification_id' => $notification->id,
+            'message' => $this->buildReminderMessage($notification),
+        ]);
+
+        return $notification->refresh();
+    }
+
     private function sendSmsPayload(SmsNotification $notification, string $phoneNumber, ?string $baseUrl = null, ?string $apiKey = null): SmsNotification
     {
+        if ($this->isSimulating()) {
+            return $this->markSimulatedSent($notification);
+        }
+
         $baseUrl ??= rtrim((string) config('services.skysms.base_url'), '/');
         $apiKey ??= config('services.skysms.api_key');
         if ($baseUrl === '' || ! is_string($apiKey) || trim($apiKey) === '') {

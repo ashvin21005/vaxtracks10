@@ -9,6 +9,7 @@ use App\Models\ImmunizationRecord;
 use App\Models\VaccinationSchedule;
 use App\Models\Vaccine;
 use App\Services\EpiScheduleService;
+use App\Services\ImmunizationRecordingService;
 use App\Services\VaccineInventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,35 +34,14 @@ class ImmunizationController extends Controller
         $data = $request->validate($this->rules($child));
         $vaccine = Vaccine::whereKey($data['vaccine_id'])->where('is_active', true)->firstOrFail();
 
-        $record = DB::transaction(function () use ($child, $data, $request, $vaccine) {
-            abort_unless($request->user()->health_station_id && $child->health_station_id, 403);
-            $validation = app(EpiScheduleService::class)->validationForLiveDose(
-                $child,
-                $vaccine,
-                (int) $data['dose_number'],
-                $data['administered_at']
-            );
-            $record = $child->immunizationRecords()->create([
-                'vaccine_id' => $vaccine->id,
-                'vaccine' => $vaccine->name,
-                'dose_number' => $data['dose_number'],
-                'administered_at' => $data['administered_at'],
-                'recorded_by' => $request->user()->id,
-                'validation_status' => $validation['status'],
-                'status' => $validation['status'] === 'INVALID' ? 'INVALID' : 'COMPLETED',
-            ]);
-            $batch = app(VaccineInventoryService::class)->deductDose(
-                $child->health_station_id,
-                $vaccine,
-                $request->user(),
-                $record
-            );
-            if ($batch) {
-                $record->update(['batch_number' => $batch->batch_code]);
-            }
-
-            return $record;
-        });
+        abort_unless($request->user()->health_station_id && $child->health_station_id, 403);
+        $record = app(ImmunizationRecordingService::class)->recordLiveDose(
+            $child,
+            $vaccine,
+            (int) $data['dose_number'],
+            $data['administered_at'],
+            $request->user()
+        )['record'];
         app(EpiScheduleService::class)->syncChild($child->fresh());
 
         return (new ImmunizationRecordResource($record->load(['vaccineDefinition', 'recorder', 'verifier'])))
