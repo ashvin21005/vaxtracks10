@@ -26,6 +26,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'redirect'])->name('dashboard');
     Route::get('/bhw/dashboard', [DashboardController::class, 'index'])->middleware('role:BHW')->name('bhw.dashboard');
     Route::get('/cho/dashboard', [DashboardController::class, 'choDashboard'])->middleware('role:CHO_ADMIN')->name('cho.dashboard');
+    Route::get('/cho/dashboard/export', [DashboardController::class, 'exportChoSummary'])->middleware('role:CHO_ADMIN')->name('cho.dashboard.export');
     Route::get('/password/change', [PasswordChangeController::class, 'edit'])->withoutMiddleware('password.changed')->name('password.change');
     Route::put('/password/change', [PasswordChangeController::class, 'update'])->withoutMiddleware('password.changed')->name('password.update');
 
