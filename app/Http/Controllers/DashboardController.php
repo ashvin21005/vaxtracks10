@@ -3,12 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Child;
-use App\Models\HealthStation;
 use App\Models\ImmunizationRecord;
 use App\Models\SmsNotification;
-use App\Models\User;
 use App\Models\VaccinationSchedule;
-use App\Models\VaccineInventory;
+use App\Services\ChoDashboardService;
 use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
@@ -67,37 +65,63 @@ class DashboardController extends Controller
         ));
     }
 
-    public function choDashboard()
+    public function choDashboard(ChoDashboardService $dashboard)
     {
-        $children = Child::count();
-        $coveredChildren = Child::whereHas('immunizationRecords')->count();
-        $coverage = $children ? round($coveredChildren / $children * 100, 1) : 0;
-        $schedules = VaccinationSchedule::with('vaccineDefinition')->get();
-        $scheduleCounts = $schedules->countBy(fn ($schedule) => $schedule->display_status);
-        $stationBarangays = HealthStation::with('barangays')->get();
-        $barangayCount = $stationBarangays->flatMap(fn ($station) => $station->barangays->isNotEmpty()
-            ? $station->barangays->pluck('official_name')
-            : collect([$station->barangay]))->filter()->unique()->count();
-        $stats = [
-            'children' => $children,
-            'stations' => HealthStation::count(),
-            'barangays' => $barangayCount,
-            'bhws' => User::where('role', 'BHW')->where('account_status', 'ACTIVE')->count(),
-            'coverage' => $coverage,
-            'upcoming' => $scheduleCounts->get('PENDING', 0),
-            'delayed' => $scheduleCounts->get('DUE', 0),
-            'missed' => $scheduleCounts->get('OVERDUE', 0),
-            'invalid' => $scheduleCounts->get('INVALID', 0),
-            'low_stock' => VaccineInventory::whereColumn('quantity', '<=', 'reorder_level')->where('quantity', '>', 0)->count(),
-        ];
-        $lowStockStations = HealthStation::with('barangays')->withCount(['vaccineInventory as low_stock_count' => fn ($query) => $query->whereColumn('quantity', '<=', 'reorder_level')->where('quantity', '>', 0)])
-            ->orderByDesc('low_stock_count')->get()->filter(fn ($station) => $station->low_stock_count > 0)->take(5);
-        $notifications = [
-            'delayed' => $stats['delayed'],
-            'missed' => $stats['missed'],
-            'low_stock' => $stats['low_stock'],
-        ];
+        $summary = $dashboard->summary();
+        $stats = $summary['stats'];
 
-        return view('cho.dashboard', compact('stats', 'lowStockStations', 'notifications'));
+        return view('cho.dashboard', $summary + [
+            'notifications' => [
+                'delayed' => $stats['delayed'],
+                'missed' => $stats['missed'],
+                'low_stock' => $stats['low_stock'],
+            ],
+            'coverageTarget' => ChoDashboardService::COVERAGE_TARGET,
+        ]);
+    }
+
+    public function exportChoSummary(ChoDashboardService $dashboard)
+    {
+        $summary = $dashboard->summary();
+        $stats = $summary['stats'];
+        $csv = fn (?string $value) => preg_match('/^[=+\-@\t\r]/', (string) $value) ? "'".$value : $value;
+
+        return response()->streamDownload(function () use ($summary, $stats, $csv) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['VaxTrack CHO Administrative Summary']);
+            fputcsv($out, ['City Health Office - Tacloban City', 'DOH National Immunization Program (NIP)', 'Reporting date: '.now()->format('M d, Y')]);
+            fputcsv($out, []);
+            fputcsv($out, ['Indicator', 'Value']);
+            foreach ([
+                'Registered children' => $stats['children'],
+                'Health stations' => $stats['stations'],
+                'Barangays served' => $stats['barangays'],
+                'Active BHW accounts' => $stats['bhws'],
+                'Pending vaccinations' => $stats['upcoming'],
+                'Due vaccinations' => $stats['delayed'],
+                'Overdue vaccinations' => $stats['missed'],
+                'Low-stock inventory entries' => $stats['low_stock'],
+                'Critical shortage alerts (next 3 months)' => $summary['criticalShortages'] ?? 'Forecast not generated',
+            ] as $label => $value) {
+                fputcsv($out, [$label, $value]);
+            }
+            fputcsv($out, []);
+            fputcsv($out, ['NIP antigen', 'Doses due to date', 'Completed', 'Completion rate (%)', 'DOH target (%)']);
+            foreach ($summary['antigenCoverage'] as $row) {
+                fputcsv($out, [$row['name'], $row['due'], $row['completed'], $row['rate'] ?? '', ChoDashboardService::COVERAGE_TARGET]);
+            }
+            fputcsv($out, []);
+            fputcsv($out, ['Month', 'Scheduled doses', 'ML projected demand']);
+            foreach ($summary['outlook'] as $row) {
+                fputcsv($out, [$row['label'], $row['scheduled'], $row['projected'] ?? '']);
+            }
+            fputcsv($out, []);
+            fputcsv($out, ['Low-stock health station', 'Barangays', 'Low-stock items']);
+            foreach ($summary['lowStockStations'] as $station) {
+                fputcsv($out, [$csv($station->name), $csv($station->barangay_label), $station->low_stock_count]);
+            }
+            fclose($out);
+        }, 'vaxtrack-cho-summary-'.now()->format('Ymd').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 }

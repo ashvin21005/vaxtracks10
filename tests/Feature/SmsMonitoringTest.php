@@ -8,6 +8,7 @@ use App\Models\HealthStation;
 use App\Models\SmsNotification;
 use App\Models\User;
 use App\Models\VaccinationSchedule;
+use App\Services\SmsSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -16,6 +17,13 @@ use Tests\TestCase;
 class SmsMonitoringTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // These tests cover the manual SMS tools, which CHO admins switch on in Settings.
+        app(SmsSettings::class)->update([SmsSettings::MANUAL_TESTING => true]);
+    }
 
     public function test_sms_reminders_are_grouped_and_filtered_by_workflow_tab(): void
     {
@@ -49,8 +57,8 @@ class SmsMonitoringTest extends TestCase
             ->assertSeeInOrder(['Overdue Vaccine', 'Soon Vaccine'])
             ->assertSee('Overdue')
             ->assertSee('In 7 days')
-            ->assertSee('7d: FAILED')
-            ->assertSee('3d: PENDING')
+            ->assertSee('7d: Undelivered')
+            ->assertSee('3d: Scheduled')
             ->assertDontSee('Future Vaccine')
             ->assertDontSee('Sent Vaccine')
             ->assertSee('data-sms-bulk-send-form', false);
@@ -269,6 +277,56 @@ class SmsMonitoringTest extends TestCase
             ->assertOk();
 
         Http::assertNothingSent();
+    }
+
+    public function test_sms_page_uses_the_manage_reminders_modal_and_bhw_friendly_labels(): void
+    {
+        [$user, $child] = $this->makeBhwAndChild();
+        $this->createScheduleWithReminders($child, 'Modal Vaccine', today()->addDays(5), [7 => 'SENT', 3 => 'FAILED']);
+
+        $this->actingAs($user)
+            ->get(route('sms.index', ['tab' => 'all']))
+            ->assertOk()
+            ->assertSee('Manage Reminders')
+            ->assertSee('Manage Vaccination Reminders')
+            ->assertSee('7-Day Advance Reminder')
+            ->assertSee('Record Without SMS')
+            ->assertSee('Record All Remaining (No SMS)')
+            ->assertSee('Send Next SMS')
+            ->assertSee('Send Next Reminder')
+            ->assertSee('Search child, guardian, or phone...', false)
+            ->assertSee('Automated Daily Reminders')
+            ->assertSee('Active (8:00 AM)')
+            ->assertSee('7d: Sent')
+            ->assertSee('3d: Undelivered')
+            ->assertSee('1d: Scheduled')
+            ->assertDontSee('Stage overrides')
+            ->assertDontSee('Mark Next Sent')
+            ->assertDontSee('Send Selected Next SMS');
+    }
+
+    public function test_daily_reminder_job_sends_only_the_stages_that_fall_due_today(): void
+    {
+        config([
+            'services.skysms.simulate' => false,
+            'services.skysms.base_url' => 'https://skysms.example/api/v1',
+            'services.skysms.api_key' => 'test-api-key',
+        ]);
+        Http::fake(['*' => Http::response(['success' => true, 'unique_message_id' => 'msg_due'], 201)]);
+        [, $child] = $this->makeBhwAndChild();
+        [, $inThreeDays] = $this->createScheduleWithReminders($child, 'Three Day Vaccine', today()->addDays(3));
+        [, $inTenDays] = $this->createScheduleWithReminders($child, 'Ten Day Vaccine', today()->addDays(10));
+        [$completed, $completedReminders] = $this->createScheduleWithReminders($child, 'Done Vaccine', today()->addDays(7));
+        $completed->update(['status' => 'COMPLETED']);
+
+        $this->artisan('sms:send-due')->assertSuccessful();
+
+        $this->assertSame('SENT', $inThreeDays[3]->fresh()->status);
+        $this->assertSame('PENDING', $inThreeDays[7]->fresh()->status, 'A stage whose day has passed is left for BHWs.');
+        $this->assertSame('PENDING', $inThreeDays[1]->fresh()->status);
+        $this->assertSame('PENDING', $inTenDays[7]->fresh()->status);
+        $this->assertSame('PENDING', $completedReminders[7]->fresh()->status, 'Completed doses get no reminders.');
+        Http::assertSentCount(1);
     }
 
     private function makeBhwAndChild(

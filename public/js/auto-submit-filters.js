@@ -1,7 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     const searchTimers = new WeakMap();
 
-    document.querySelectorAll('form[method="GET"]').forEach((form) => {
+    document.querySelectorAll('form[method="GET"]:not([data-live-search])').forEach((form) => {
         form.querySelectorAll('select, input[type="date"]').forEach((control) => {
             control.addEventListener('change', () => form.requestSubmit());
         });

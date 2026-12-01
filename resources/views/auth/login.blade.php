@@ -12,8 +12,8 @@
             document.documentElement.setAttribute('data-theme', theme);
         })();
     </script>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/vt-ui.css') }}">
+    <link rel="stylesheet" href="@versionedAsset('css/app.css')">
+    <link rel="stylesheet" href="@versionedAsset('css/vt-ui.css')">
 </head>
 <body>
     <div class="split-container vt-login">
@@ -133,6 +133,6 @@
             window.lucide?.createIcons();
         });
     </script>
-    <script src="{{ asset('js/password-visibility.js') }}"></script>
+    <script src="@versionedAsset('js/password-visibility.js')"></script>
 </body>
 </html>

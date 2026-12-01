@@ -2,14 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\SmsSettings;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 class AccountSettingsController extends Controller
 {
-    public function edit()
+    public function edit(SmsSettings $smsSettings)
     {
-        return view('settings.edit');
+        return view('settings.edit', [
+            'smsApiEnabled' => $smsSettings->apiEnabled(),
+            'manualSmsControls' => $smsSettings->manualTestingEnabled(),
+            'dailySmsLimit' => $smsSettings->dailyLimit(),
+            'smsSentToday' => $smsSettings->sendsToday(),
+            'dailyReminderTime' => Carbon::createFromFormat('H:i', (string) config('services.skysms.daily_reminder_time', '08:00'))->format('g:i A'),
+        ]);
     }
 
     public function update(Request $request)

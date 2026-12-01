@@ -343,24 +343,7 @@ a {
     display: none;
 }
 
-.vt-search-trigger {
-    display: flex;
-    height: 38px;
-    align-items: center;
-    gap: 0.55rem;
-    padding: 0 0.65rem;
-    border: 1px solid var(--vt-border);
-    border-radius: 11px;
-    color: var(--vt-text-muted);
-    background: var(--vt-surface);
-    cursor: pointer;
-    font-size: 0.76rem;
-}
 
-.vt-search-trigger svg {
-    width: 15px;
-    height: 15px;
-}
 
 kbd {
     padding: 0.13rem 0.32rem;
@@ -464,83 +447,16 @@ kbd {
     backdrop-filter: blur(2px);
 }
 
-.vt-command {
-    width: min(540px, calc(100vw - 2rem));
-    max-height: min(72vh, 580px);
-    padding: 0;
-    overflow: hidden;
-    border: 1px solid var(--vt-border);
-    border-radius: 18px;
-    color: var(--vt-text);
-    background: var(--vt-surface);
-    box-shadow: var(--vt-shadow-lg);
-}
 
-.vt-command::backdrop {
-    background: rgba(4, 17, 24, 0.58);
-    backdrop-filter: blur(3px);
-}
 
-.vt-command__search {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    padding: 0.85rem 1rem;
-    border-bottom: 1px solid var(--vt-border);
-}
 
-.vt-command__search > svg {
-    width: 18px;
-    color: var(--vt-text-muted);
-}
 
-.vt-command__search input {
-    min-width: 0;
-    flex: 1;
-    border: 0;
-    outline: 0;
-    color: var(--vt-text);
-    background: transparent;
-}
 
-.vt-command__search button {
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-}
 
-.vt-command__links {
-    display: grid;
-    max-height: 440px;
-    gap: 0.2rem;
-    overflow: auto;
-    padding: 0.6rem;
-}
 
-.vt-command__links a {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    padding: 0.7rem;
-    border-radius: 9px;
-    color: var(--vt-text);
-    font-size: 0.83rem;
-    text-decoration: none;
-}
 
-.vt-command__links a:hover {
-    background: var(--vt-surface-2);
-}
 
-.vt-command__links svg {
-    width: 17px;
-    color: var(--vt-primary);
-}
 
-.vt-command__links a[hidden] {
-    display: none;
-}
 
 .dashboard-main {
     width: min(100%, 1660px);
@@ -1792,17 +1708,10 @@ kbd {
     }
 
     .vt-topbar__subtitle,
-    .vt-search-trigger span,
-    .vt-search-trigger kbd,
     .vt-user-menu__name {
         display: none;
     }
 
-    .vt-search-trigger {
-        width: 38px;
-        justify-content: center;
-        padding: 0;
-    }
 
     .dashboard-main {
         padding: 1rem 0.8rem 1.5rem;
@@ -1961,4 +1870,356 @@ kbd {
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
     }
+}
+
+/* ----- CHO Administrative Dashboard ----- */
+.cho-dashboard-header {
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.cho-dashboard-header > div:first-child {
+    flex: 1 1 26rem;
+}
+
+.cho-dashboard-header .header-actions {
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+}
+
+.cho-dashboard-header .header-actions .btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.cho-dashboard-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.45rem 0 0;
+    color: var(--vt-text-muted);
+    font-size: 0.82rem;
+}
+
+.vt-kpi--clickable {
+    cursor: pointer;
+}
+
+.vt-kpi--clickable:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--vt-primary) 60%, var(--vt-border));
+}
+
+.vt-kpi--clickable:focus-visible {
+    outline: 2px solid var(--vt-primary);
+    outline-offset: 2px;
+}
+
+.vt-kpi__subtitle {
+    order: 4;
+    color: var(--vt-text-muted);
+    font-size: 0.74rem;
+    line-height: 1.35;
+}
+
+.vt-kpi__cue {
+    order: 5;
+    margin-top: auto;
+    color: var(--vt-primary-strong);
+    font-size: 0.74rem;
+    font-weight: 650;
+    opacity: 0.7;
+    transition: opacity var(--vt-transition);
+}
+
+.vt-kpi--clickable:hover .vt-kpi__cue {
+    opacity: 1;
+}
+
+.cho-followup a {
+    color: inherit;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* NIP antigen coverage bars */
+.nip-coverage {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.nip-coverage__row {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr) 3.6rem;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.3rem 0.45rem;
+    border-radius: 8px;
+    color: var(--vt-text);
+    text-decoration: none;
+    transition: background var(--vt-transition);
+}
+
+.nip-coverage__row:hover,
+.nip-coverage__row:focus-visible {
+    background: color-mix(in srgb, var(--vt-primary) 8%, var(--vt-surface));
+}
+
+.nip-coverage__name {
+    overflow: hidden;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nip-coverage__track {
+    position: relative;
+    height: 0.75rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--vt-border) 70%, var(--vt-surface));
+}
+
+.nip-coverage__fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 999px;
+}
+
+.nip-coverage__fill--good { background: var(--vt-success); }
+.nip-coverage__fill--warning { background: var(--vt-warning); }
+.nip-coverage__fill--danger { background: var(--vt-danger); }
+
+.nip-coverage__target {
+    position: absolute;
+    top: -0.3rem;
+    bottom: -0.3rem;
+    border-left: 2px dashed var(--vt-text);
+    opacity: 0.55;
+}
+
+.nip-coverage__value {
+    font-size: 0.82rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.nip-coverage__legend,
+.outlook-chart__legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin: 0.75rem 0 0;
+    color: var(--vt-text-muted);
+    font-size: 0.75rem;
+}
+
+.nip-coverage__legend-target {
+    display: inline-block;
+    height: 0.9rem;
+    margin-right: 0.4rem;
+    border-left: 2px dashed var(--vt-text);
+    opacity: 0.55;
+    vertical-align: middle;
+}
+
+/* 6-month outlook grouped bars */
+.outlook-title-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.outlook-title-link:hover {
+    color: var(--vt-primary-strong);
+}
+
+.outlook-chart {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.5rem;
+    height: 210px;
+    padding-top: 1.2rem;
+    border-bottom: 1px solid var(--vt-border);
+}
+
+.outlook-chart__month {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-width: 0;
+    border-radius: 8px;
+    color: var(--vt-text);
+    text-decoration: none;
+    transition: background var(--vt-transition);
+}
+
+.outlook-chart__month:hover,
+.outlook-chart__month:focus-visible {
+    background: color-mix(in srgb, var(--vt-primary) 7%, var(--vt-surface));
+}
+
+.outlook-chart__bars {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 3px;
+    min-height: 0;
+    padding: 0 0.2rem;
+}
+
+.outlook-chart__bar {
+    position: relative;
+    width: min(42%, 22px);
+    min-height: 2px;
+    border-radius: 5px 5px 0 0;
+}
+
+.outlook-chart__bar--scheduled { background: var(--vt-primary); }
+.outlook-chart__bar--projected { background: color-mix(in srgb, #775acb 75%, var(--vt-surface)); }
+
+.outlook-chart__value {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    padding-bottom: 2px;
+    color: var(--vt-text-muted);
+    font-size: 0.62rem;
+    font-variant-numeric: tabular-nums;
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+
+.outlook-chart__label {
+    padding: 0.35rem 0;
+    color: var(--vt-text-muted);
+    font-size: 0.75rem;
+    text-align: center;
+}
+
+.outlook-swatch {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    margin-right: 0.35rem;
+    border-radius: 3px;
+    vertical-align: -1px;
+}
+
+.outlook-swatch--scheduled { background: var(--vt-primary); }
+.outlook-swatch--projected { background: color-mix(in srgb, #775acb 75%, var(--vt-surface)); }
+
+/* Low-stock stations & CHO monitoring */
+.clickable-row {
+    cursor: pointer;
+}
+
+.clickable-row:hover td {
+    background: color-mix(in srgb, var(--vt-primary) 6%, var(--vt-surface));
+}
+
+.cho-restock {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.cho-restock__cue {
+    color: var(--vt-primary-strong);
+    font-size: 0.74rem;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.cho-actions {
+    display: grid;
+    gap: 0.6rem;
+}
+
+.cho-action {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.85rem 0.9rem;
+    border: 1px solid var(--vt-border);
+    border-radius: var(--vt-radius-md);
+    color: var(--vt-text);
+    text-decoration: none;
+    transition: transform var(--vt-transition), border-color var(--vt-transition), box-shadow var(--vt-transition);
+}
+
+.cho-action:hover,
+.cho-action:focus-visible {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--vt-primary) 60%, var(--vt-border));
+    box-shadow: var(--vt-shadow-sm);
+}
+
+.cho-action > svg {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    color: var(--vt-text-muted);
+}
+
+.cho-action__icon {
+    display: inline-grid;
+    flex: 0 0 34px;
+    height: 34px;
+    place-items: center;
+    border-radius: 10px;
+    color: var(--vt-primary-strong);
+    background: color-mix(in srgb, var(--vt-primary) 12%, var(--vt-surface));
+}
+
+.cho-action__icon svg {
+    width: 18px;
+    height: 18px;
+}
+
+.cho-action--alert .cho-action__icon {
+    color: var(--vt-danger);
+    background: color-mix(in srgb, var(--vt-danger) 11%, var(--vt-surface));
+}
+
+.cho-action__text {
+    display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.cho-action__text small {
+    color: var(--vt-text-muted);
+    font-size: 0.75rem;
+}
+
+.cho-action__count {
+    min-width: 2.2rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: var(--vt-surface-2);
+    color: var(--vt-text-muted);
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.cho-action__count.is-alert {
+    color: #fff;
+    background: var(--vt-danger);
+}
+
+@media (max-width: 1100px) {
+    .vt-dashboard-charts { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+    .nip-coverage__row { grid-template-columns: 5.5rem minmax(0, 1fr) 3.2rem; }
+    .outlook-chart { height: 180px; }
+}
+
+@media print {
+    .vt-sidebar, .vt-topbar, .vt-sidebar-overlay, .header-actions, .vt-callout__dismiss, .vt-kpi__cue, .cho-restock__cue { display: none !important; }
+    .vt-kpi, .vt-chart-card, .panel { break-inside: avoid; box-shadow: none !important; }
 }

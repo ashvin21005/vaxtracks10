@@ -13,11 +13,11 @@
             document.documentElement.setAttribute('data-theme', theme);
         })();
     </script>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/patients.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/operations.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/vt-ui.css') }}">
+    <link rel="stylesheet" href="@versionedAsset('css/app.css')">
+    <link rel="stylesheet" href="@versionedAsset('css/dashboard.css')">
+    <link rel="stylesheet" href="@versionedAsset('css/patients.css')">
+    <link rel="stylesheet" href="@versionedAsset('css/operations.css')">
+    <link rel="stylesheet" href="@versionedAsset('css/vt-ui.css')">
 </head>
 <body class="dashboard-body">
     @php($currentUser = auth()->user())
@@ -131,8 +131,6 @@
             const root = document.documentElement;
             const sidebar = document.querySelector('.vt-sidebar');
             const overlay = document.querySelector('[data-sidebar-overlay]');
-            const palette = document.querySelector('[data-command-palette]');
-            const commandInput = document.querySelector('[data-command-input]');
             const closeSidebar = () => {
                 sidebar.classList.remove('is-open');
                 overlay.hidden = true;
@@ -171,31 +169,16 @@
                 window.lucide?.createIcons();
             });
 
-            const openPalette = () => {
-                if (!palette.open) palette.showModal();
-                commandInput?.focus();
-            };
-            document.querySelector('[data-command-open]')?.addEventListener('click', openPalette);
             document.addEventListener('keydown', (event) => {
-                if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-                    event.preventDefault();
-                    openPalette();
-                }
                 if (event.key === 'Escape') closeSidebar();
-            });
-            commandInput?.addEventListener('input', () => {
-                const query = commandInput.value.trim().toLowerCase();
-                document.querySelectorAll('.vt-command__links a').forEach((link) => {
-                    link.hidden = query !== '' && !link.textContent.toLowerCase().includes(query);
-                });
             });
             window.lucide?.createIcons();
         })();
     </script>
-    <script src="{{ asset('js/password-visibility.js') }}"></script>
-    <script src="{{ asset('js/auto-submit-filters.js') }}"></script>
-    <script src="{{ asset('js/api-workflows.js') }}"></script>
-    <script src="{{ asset('js/workflow-modals.js') }}"></script>
+    <script src="@versionedAsset('js/password-visibility.js')"></script>
+    <script src="@versionedAsset('js/auto-submit-filters.js')"></script>
+    <script src="@versionedAsset('js/api-workflows.js')"></script>
+    <script src="@versionedAsset('js/workflow-modals.js')"></script>
     @stack('scripts')
 </body>
 </html>
