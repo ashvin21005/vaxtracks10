@@ -32,7 +32,7 @@
     @if ($errors->has('sms'))
         <div class="alert-error" role="alert">{{ $errors->first('sms') }}</div>
     @endif
-    <section class="operations-summary">
+    <section class="operations-summary" data-live-region="summary">
         <a class="operations-metric" href="{{ route('sms.index', ['tab' => 'sent', 'search' => $search !== '' ? $search : null, 'status' => 'SENT', 'reminder' => $reminder]) }}" aria-label="Filter reminders: Sent">
             <span>Sent</span><strong data-sms-count="sent">{{ $summary['sent'] }}</strong>
         </a>
@@ -48,9 +48,9 @@
             <div class="sms-queue-header__row">
                 <div>
                     <h2 class="panel-title">Reminder queue</h2>
-                    <span class="operations-count">{{ number_format($groupedReminders->total()) }} scheduled doses</span>
+                    <span class="operations-count" data-live-region="count">{{ number_format($groupedReminders->total()) }} scheduled doses</span>
                 </div>
-                <nav class="sms-queue-tabs" aria-label="Reminder workflow">
+                <nav class="sms-queue-tabs" aria-label="Reminder workflow" data-live-region="tabs">
                     @foreach (['due_soon' => 'Due Soon — Next 7 Days', 'all' => 'All Scheduled', 'sent' => 'Sent', 'failed' => 'Undelivered'] as $tabName => $label)
                         <a class="btn btn-sm {{ $tab === $tabName ? 'btn-primary' : 'btn-secondary' }}"
                             href="{{ route('sms.index', ['tab' => $tabName, 'search' => $search !== '' ? $search : null, 'status' => $status ?: null, 'reminder' => $reminder]) }}"
@@ -58,9 +58,12 @@
                     @endforeach
                 </nav>
             </div>
-            <form method="GET" class="sms-queue-search" role="search">
+            <form method="GET" class="sms-queue-search" role="search" data-live-search>
                 <input type="hidden" name="tab" value="{{ $tab }}">
-                <input class="sms-queue-search__input" type="search" name="search" value="{{ $search }}" placeholder="Search child, guardian, or phone..." aria-label="Search SMS reminders">
+                <div class="sms-queue-search__field">
+                    <input class="sms-queue-search__input" type="search" name="search" value="{{ $search }}" placeholder="Search child, guardian, or phone..." aria-label="Search SMS reminders" autocomplete="off" data-live-search-input>
+                    <span class="sms-queue-search__spinner" aria-hidden="true" hidden data-live-search-spinner></span>
+                </div>
                 <select class="sms-queue-search__status" name="status" aria-label="Filter SMS status">
                     <option value="">All statuses</option>
                     @foreach (['PENDING', 'SENT', 'FAILED'] as $option)
@@ -74,9 +77,6 @@
                     @endforeach
                 </select>
                 <button class="sms-queue-search__submit" type="submit">Search</button>
-                @if ($search !== '' || $status || $reminder)
-                    <a class="sms-queue-search__reset" href="{{ route('sms.index', ['tab' => $tab]) }}">Reset</a>
-                @endif
             </form>
         </div>
         @if ($manualSmsControls)
@@ -89,6 +89,7 @@
             </form>
         </div>
         @endif
+        <div data-live-region="results" aria-live="polite">
         @if ($groupedReminders->count())
             <div class="table-scroll">
                 <table class="data-table operations-table sms-table">
@@ -211,6 +212,7 @@
         @else
             <div class="operations-empty"><strong>No reminders found</strong><span>Create a vaccination schedule to queue 7-, 3-, and 1-day reminders.</span></div>
         @endif
+        </div>
     </section>
     <p class="form-preview-note">Reminders that fall due each day are sent automatically at {{ $dailyReminderTime }}.@if ($manualSmsControls) Use "Send Next SMS" or "Manage Reminders" to send, record, or correct a stage yourself.@endif</p>
 
@@ -259,4 +261,5 @@
     </template>
     <script src="@versionedAsset('js/operations-sms.js')" defer></script>
     @endif
+    <script src="@versionedAsset('js/sms-live-search.js')" defer></script>
 @endsection

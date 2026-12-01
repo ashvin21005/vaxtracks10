@@ -1221,7 +1221,7 @@ html[data-theme="dark"] .inventory-prefill-banner {
 .sms-queue-search > input,
 .sms-queue-search > select,
 .sms-queue-search > button,
-.sms-queue-search > a {
+.sms-queue-search__field > input {
     box-sizing: border-box;
     height: 2.5rem;
     min-height: 2.5rem;
@@ -1231,11 +1231,41 @@ html[data-theme="dark"] .inventory-prefill-banner {
     line-height: 1.2;
 }
 
-.sms-queue-search__input {
+.sms-queue-search__field {
+    position: relative;
     flex: 1 1 auto;
     min-width: 0;
+}
+
+.sms-queue-search__input {
     width: 100%;
-    padding: 0 0.85rem;
+    padding: 0 2.4rem 0 0.85rem;
+}
+
+.sms-queue-search__spinner {
+    position: absolute;
+    top: 50%;
+    right: 0.85rem;
+    width: 1rem;
+    height: 1rem;
+    margin-top: -0.5rem;
+    border: 2px solid color-mix(in srgb, #0f766e 22%, transparent);
+    border-top-color: #0f766e;
+    border-radius: 50%;
+    animation: sms-search-spin 0.7s linear infinite;
+    pointer-events: none;
+}
+
+.sms-queue-search__spinner[hidden] {
+    display: none;
+}
+
+@keyframes sms-search-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sms-queue-search__spinner { animation-duration: 2s; }
 }
 
 .sms-queue-search__status,
@@ -1259,23 +1289,6 @@ html[data-theme="dark"] .inventory-prefill-banner {
 .sms-queue-search__submit:focus-visible {
     background: #115e59;
 }
-
-.sms-queue-search__reset {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    padding: 0 0.75rem;
-    color: #475569;
-    text-decoration: none;
-}
-
-.sms-queue-search__reset:hover {
-    color: #0f172a;
-}
-
-[data-theme="dark"] .sms-queue-search__reset { color: var(--muted, #94a3b8); }
-[data-theme="dark"] .sms-queue-search__reset:hover { color: var(--text, #e2e8f0); }
 
 @media (min-width: 768px) {
     .sms-queue-search {

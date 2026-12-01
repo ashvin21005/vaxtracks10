@@ -277,30 +277,36 @@
 
     // ----- Table actions -----
 
-    document.querySelectorAll('[data-sms-bulk-checkbox]').forEach((checkbox) => {
-        checkbox.addEventListener('change', updateBulkButton);
+    // Delegated listeners, so rows replaced by the live search keep working.
+    document.addEventListener('change', (event) => {
+        if (event.target.matches?.('[data-sms-bulk-checkbox]')) updateBulkButton();
     });
 
-    document.querySelectorAll('form[data-sms-send-form]').forEach((form) => {
-        form.addEventListener('submit', async (event) => {
-            event.preventDefault();
-            const submitter = event.submitter;
-            if (submitter) submitter.disabled = true;
-            form.setAttribute('aria-busy', 'true');
+    document.addEventListener('submit', async (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || !form.matches('form[data-sms-send-form]')) return;
+        event.preventDefault();
+        const submitter = event.submitter;
+        if (submitter) submitter.disabled = true;
+        form.setAttribute('aria-busy', 'true');
 
-            try {
-                const result = await requestJson(form.action, 'POST');
-                updateNotification(result.notification);
-                announce(result.message);
-            } catch (error) {
-                announce(error.message);
-            } finally {
-                form.removeAttribute('aria-busy');
-                const row = form.closest('[data-sms-row]');
-                if (row) updateNextAction(row);
-                updateBulkButton();
-            }
-        });
+        try {
+            const result = await requestJson(form.action, 'POST');
+            updateNotification(result.notification);
+            announce(result.message);
+        } catch (error) {
+            announce(error.message);
+        } finally {
+            form.removeAttribute('aria-busy');
+            const row = form.closest('[data-sms-row]');
+            if (row) updateNextAction(row);
+            updateBulkButton();
+        }
+    });
+
+    document.addEventListener('sms:results-updated', () => {
+        if (dialog?.open) dialog.close();
+        updateBulkButton();
     });
 
     bulkForm?.addEventListener('submit', async (event) => {
