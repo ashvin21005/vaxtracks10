@@ -133,13 +133,12 @@
             @if ($lowStockStations->isNotEmpty())
                 <x-vt-table>
                     <table class="data-table cho-lowstock-table">
-                        <thead><tr><th>Station</th><th>Barangays</th><th>Low-stock items</th></tr></thead>
+                        <thead><tr><th>Station</th><th>Low-stock items</th></tr></thead>
                         <tbody>
                             @foreach ($lowStockStations as $station)
                                 @php($restockUrl = route('inventory.index', ['station' => $station->id, 'status' => 'low']))
                                 <tr class="clickable-row" data-row-href="{{ $restockUrl }}">
                                     <td><a class="link-strong" href="{{ $restockUrl }}">{{ $station->name }}</a></td>
-                                    <td>{{ $station->barangay_label }}</td>
                                     <td><span class="cho-restock"><x-vt-badge tone="warning">{{ $fmt($station->low_stock_count) }}</x-vt-badge><span class="cho-restock__cue">Restock →</span></span></td>
                                 </tr>
                             @endforeach
