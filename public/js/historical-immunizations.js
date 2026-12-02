@@ -85,7 +85,7 @@
             updateRow(row);
         };
 
-        container.querySelector('[data-add-historical-dose]').addEventListener('click', () => {
+        container.querySelector('[data-add-historical-dose]')?.addEventListener('click', () => {
             if (mode === 'collection' && list.children.length === 0) {
                 ['BCG', 'HEPB_BIRTH'].forEach((epiCode) => {
                     addRow();
