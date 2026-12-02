@@ -2223,3 +2223,52 @@ kbd {
     .vt-sidebar, .vt-topbar, .vt-sidebar-overlay, .header-actions, .vt-callout__dismiss, .vt-kpi__cue, .cho-restock__cue { display: none !important; }
     .vt-kpi, .vt-chart-card, .panel { break-inside: avoid; box-shadow: none !important; }
 }
+
+/* ----- BHW Immunization Dashboard ----- */
+.bhw-dashboard-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    margin-bottom: 1rem;
+}
+
+@media (min-width: 1024px) {
+    .bhw-dashboard-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .bhw-dashboard-grid > .bhw-stock-panel { grid-column: span 2; }
+}
+
+.bhw-dashboard-grid > .panel {
+    margin: 0;
+}
+
+.bhw-stock-table__num {
+    font-variant-numeric: tabular-nums;
+}
+
+.bhw-stock-table tr.is-low td:first-child {
+    box-shadow: inset 3px 0 0 var(--vt-warning);
+}
+
+.row-cue {
+    color: var(--vt-primary-strong);
+    font-size: 0.74rem;
+    font-weight: 650;
+    text-align: right;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity var(--vt-transition);
+}
+
+.clickable-row:hover .row-cue,
+.clickable-row:focus-within .row-cue {
+    opacity: 1;
+}
+
+a.vt-person-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+a.vt-person-link:hover {
+    color: var(--vt-primary-strong);
+}

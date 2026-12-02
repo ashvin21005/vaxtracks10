@@ -7,6 +7,7 @@ use App\Models\ImmunizationRecord;
 use App\Models\SmsNotification;
 use App\Models\VaccinationSchedule;
 use App\Services\ChoDashboardService;
+use App\Services\InventoryThresholdService;
 use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
@@ -16,7 +17,7 @@ class DashboardController extends Controller
         return redirect()->route(Auth::user()->isCho() ? 'cho.dashboard' : 'bhw.dashboard');
     }
 
-    public function index()
+    public function index(InventoryThresholdService $inventoryThresholds)
     {
         $user = Auth::user();
         $childrenQuery = Child::query();
@@ -44,8 +45,6 @@ class DashboardController extends Controller
         ];
 
         $upcomingVaccinations = $pendingSchedules->sortBy('due_date')->take(6)->values();
-        $delayedVaccinations = $dueSchedules->sortBy('due_date')->take(6)->values();
-        $missedVaccinations = $overdueSchedules->sortBy('due_date')->take(6)->values();
         $recentRecords = (clone $recordQuery)->with('child')->latest('administered_at')->limit(8)->get();
         $notifications = [
             'delayed' => $stats['delayed'],
@@ -55,13 +54,25 @@ class DashboardController extends Controller
                 ->where('status', 'PENDING')->count(),
         ];
 
+        // Station stock, with the same forecast-based low-stock rule as the Vaccine Inventory page.
+        $station = $user->healthStation;
+        $stationStock = $station
+            ? $inventoryThresholds->classifiedStock()
+                ->where('health_station_id', $station->id)
+                ->sortBy(fn ($stock) => [
+                    ['OUT OF STOCK' => 0, 'LOW STOCK' => 1][$stock->dynamic_stock_status] ?? 2,
+                    $stock->vaccine,
+                ])
+                ->values()
+            : collect();
+
         return view('dashboard.index', compact(
             'stats',
             'upcomingVaccinations',
-            'delayedVaccinations',
-            'missedVaccinations',
             'recentRecords',
-            'notifications'
+            'notifications',
+            'station',
+            'stationStock'
         ));
     }
 

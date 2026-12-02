@@ -71,7 +71,7 @@
         @endif
     </section>
 
-    <div class="panel">
+    <div class="panel" id="immunization-history">
         <h2 class="panel-title">Immunization History</h2>
         @if ($child->immunizationRecords->isNotEmpty())
             @foreach ($child->immunizationRecords->groupBy(fn ($record) => $record->vaccine_id ?: $record->vaccine) as $records)
