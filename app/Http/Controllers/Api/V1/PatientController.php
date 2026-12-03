@@ -251,21 +251,25 @@ class PatientController extends Controller
             ],
             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
             'status' => ['sometimes', Rule::in(['ACTIVE', 'INACTIVE'])],
-            'guardian_id' => ['sometimes', 'required', 'integer', 'exists:guardians,id', 'prohibited_with:guardian'],
-            'guardian' => ['sometimes', 'array', 'prohibited_with:guardian_id'],
+            'guardian_id' => ['sometimes', 'required', 'integer', 'exists:guardians,id', 'prohibits:guardian'],
+            'guardian' => ['sometimes', 'array', 'prohibits:guardian_id'],
             ...$this->guardianRules('guardian.', true),
         ];
     }
 
     private function guardianRules(string $prefix, bool $partial = false, ?string $presenceOverride = null): array
     {
-        $presence = $presenceOverride ?? ($partial ? 'sometimes|required' : 'required');
+        // Separate rule entries: a combined 'sometimes|required' string inside an array is read as one
+        // (non-existent) rule name and throws, which broke every patient edit that included guardian data.
+        $presence = $presenceOverride !== null
+            ? explode('|', $presenceOverride)
+            : ($partial ? ['sometimes', 'required'] : ['required']);
 
         return [
-            $prefix.'first_name' => [$presence, 'string', 'max:100'],
-            $prefix.'last_name' => [$presence, 'string', 'max:100'],
-            $prefix.'relationship' => [$presence, Rule::in(['Mother', 'Father', 'Grandparent', 'Legal Guardian', 'Other'])],
-            $prefix.'contact_number' => [$presence, 'regex:/^(09|\+639)\d{9}$/'],
+            $prefix.'first_name' => [...$presence, 'string', 'max:100'],
+            $prefix.'last_name' => [...$presence, 'string', 'max:100'],
+            $prefix.'relationship' => [...$presence, Rule::in(['Mother', 'Father', 'Grandparent', 'Legal Guardian', 'Other'])],
+            $prefix.'contact_number' => [...$presence, 'regex:/^(09|\+639)\d{9}$/'],
             $prefix.'middle_name' => ['sometimes', 'nullable', 'string', 'max:100'],
             $prefix.'alternative_contact_number' => ['sometimes', 'nullable', 'regex:/^(09|\+639)\d{9}$/'],
             $prefix.'occupation' => ['sometimes', 'nullable', 'string', 'max:100'],

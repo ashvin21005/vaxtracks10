@@ -483,6 +483,41 @@ class SprintTwoApiTest extends TestCase
         ])->assertForbidden();
     }
 
+    public function test_edit_profile_can_change_the_guardian_contact_number(): void
+    {
+        $this->seedBarangays();
+        $bhw = $this->makeBhw('Edit Profile Station');
+        $guardian = \App\Models\Guardian::create([
+            'first_name' => 'Aira', 'middle_name' => 'C.', 'last_name' => 'Abesamis',
+            'relationship' => 'Legal Guardian', 'contact_number' => '09170000000',
+        ]);
+        $child = Child::create([
+            'guardian_id' => $guardian->id, 'health_station_id' => $bhw->health_station_id,
+            'first_name' => 'Daniel', 'last_name' => 'Abesamis', 'sex' => 'Female',
+            'date_of_birth' => today()->subMonth()->toDateString(), 'barangay' => 'Barangay 105', 'status' => 'ACTIVE',
+        ]);
+
+        // Same shape the Edit Profile page sends: child fields plus a nested "guardian" object.
+        $this->actingAs($bhw)->putJson("/api/v1/patients/{$child->id}", [
+            'first_name' => 'Daniel',
+            'last_name' => 'Abesamis',
+            'guardian' => [
+                'first_name' => 'Aira', 'middle_name' => 'C.', 'last_name' => 'Abesamis',
+                'relationship' => 'Legal Guardian', 'contact_number' => '09102196204',
+                'alternative_contact_number' => null, 'occupation' => null, 'address' => null,
+            ],
+        ])->assertOk();
+
+        $this->assertSame('09102196204', $guardian->fresh()->contact_number);
+
+        // Linking another guardian and editing this one in the same request is still refused.
+        $this->actingAs($bhw)->putJson("/api/v1/patients/{$child->id}", [
+            'guardian_id' => $guardian->id,
+            'guardian' => ['contact_number' => '09111111111'],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['guardian', 'guardian_id']);
+        $this->assertSame('09102196204', $guardian->fresh()->contact_number);
+    }
+
     private function makeBhwAndToken(string $stationName): array
     {
         $bhw = $this->makeBhw($stationName);
