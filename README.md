@@ -1,34 +1,57 @@
 <div align="center">
 
+![Immunization Keeper](https://img.shields.io/badge/IMMUNIZATION_KEEPER-0b4f6c?style=for-the-badge&labelColor=03202f&color=0b4f6c)
+
 # 💉 VaxTrack
 
 ### Every child. Every dose. On time.
 
-**Web-based immunization tracking and vaccine inventory for the City Health Office and barangay health stations of Tacloban City.**
+`Tacloban City, PH` · `CHO + barangay health stations` · `Laravel 12`
 
 ![Laravel](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.2+-777BB4?logo=php&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL%20%2F%20MariaDB-4479A1?logo=mysql&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
-![Sanctum](https://img.shields.io/badge/API-Laravel%20Sanctum-FF2D20)
 ![SMS](https://img.shields.io/badge/SMS-SkySMS-2EA44F)
+
+**A web-based immunization tracking and vaccine inventory system for the City Health Office and barangay health stations of Tacloban City.**
 
 [Features](#-features) · [Architecture](#-architecture) · [Quick start](#-quick-start) · [Configuration](#-configuration) · [Scheduled tasks](#-scheduled-tasks) · [API](#-api) · [Deployment](#-deployment)
 
 </div>
 
----
+<br>
 
-## ✨ Overview
-
-VaxTrack follows each child's **Expanded Program on Immunization (EPI)** schedule, reminds guardians by SMS, tracks vaccine stock with **first-expiry-first-out (FEFO)** deduction, and forecasts vaccine demand per health station.
-
-| | |
-| --- | --- |
-| 📅 **Automatic EPI schedules** | Every registered child gets a full schedule. Doses move through *Pending → Due → Overdue → Completed*. |
-| 📲 **SMS reminders** | Guardians are reminded before, on, and after a dose's due date. |
-| 📦 **FEFO inventory** | Per-station stock with a full ledger of every movement. |
-| 📈 **Demand forecasting** | Weekly Python forecasts drive reorder levels and low-stock alerts. |
+<table>
+<tr>
+<td width="50%" valign="top">
+<sub><code>FEATURE 01</code></sub>
+<h3>📅 epi-schedule</h3>
+Automatic EPI schedule for every child, from Pending to Completed.<br><br>
+<code>Pending › Due › Overdue › Completed</code>
+</td>
+<td width="50%" valign="top">
+<sub><code>FEATURE 02</code></sub>
+<h3>📲 sms-reminders</h3>
+SkySMS reminders before, on and after each dose's due date.<br><br>
+<code>daily · 08:00 Asia/Manila</code>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<sub><code>FEATURE 03</code></sub>
+<h3>📦 fefo-inventory</h3>
+Per-station stock, first-expiry-first-out, with a full ledger of movements.<br><br>
+<code>receipts · adjustments · reversals</code>
+</td>
+<td width="50%" valign="top">
+<sub><code>FEATURE 04</code></sub>
+<h3>📈 demand-forecast</h3>
+Weekly Python forecasts drive reorder levels and low-stock alerts.<br><br>
+<code>pandas · statsmodels · scikit-learn</code>
+</td>
+</tr>
+</table>
 
 > 📐 See the [system flowchart](SYSTEMFLOWCHART.MD) for the architecture, data flow, and user workflows.
 
