@@ -2,6 +2,8 @@
 
 VaxTrack is a web-based immunization tracking and vaccine inventory system for the City Health Office (CHO) and the barangay health stations of Tacloban City. It follows each child's Expanded Program on Immunization (EPI) schedule, reminds guardians by SMS, tracks vaccine stock with first-expiry-first-out (FEFO) deduction, and forecasts vaccine demand.
 
+[View the system flowchart](SYSTEMFLOWCHART.MD) for the architecture, data flow, and user workflows.
+
 ![Entity relationship diagram](vaxtracks-erd.png)
 
 ## Features
