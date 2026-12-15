@@ -39,12 +39,18 @@ class HealthStationController extends Controller
             $station->due_count = $counts->get('DUE', 0);
             $station->overdue_count = $counts->get('OVERDUE', 0);
             $station->low_stock_count = $station->vaccineInventory()->whereColumn('quantity', '<=', 'reorder_level')->count();
+            // Natural order so Barangay 2 comes before Barangay 10.
+            $station->served_barangays = $station->barangays
+                ->sortBy('official_name', SORT_NATURAL | SORT_FLAG_CASE)
+                ->values();
         }
 
         return view('cho.stations.index', [
             'stations' => $stations,
             'search' => $search,
-            'barangays' => Barangay::query()->orderBy('official_name')->get(['id', 'official_name', 'name']),
+            'barangays' => Barangay::query()->get(['id', 'official_name', 'name'])
+                ->sortBy('official_name', SORT_NATURAL | SORT_FLAG_CASE)
+                ->values(),
             'barangay' => $barangay,
             'status' => $status,
         ]);

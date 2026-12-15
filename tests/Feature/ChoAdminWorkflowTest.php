@@ -54,6 +54,28 @@ class ChoAdminWorkflowTest extends TestCase
             ->assertDontSee('Noah Cruz');
     }
 
+    public function test_station_list_shows_three_naturally_sorted_barangay_pills_and_a_full_coverage_modal(): void
+    {
+        $cho = User::factory()->create(['role' => 'CHO_ADMIN', 'must_change_password' => false]);
+        $station = HealthStation::create(['name' => 'Zeta Coverage Station', 'barangay' => 'Barangay 10', 'status' => 'ACTIVE']);
+        $ids = collect(['Barangay 10', 'Barangay 2', 'Barangay 25', 'Barangay 1', 'Barangay 3'])
+            ->map(fn ($name) => Barangay::create(['official_name' => $name, 'name' => "Area {$name}", 'city' => 'Tacloban City', 'province' => 'Leyte'])->id);
+        $station->barangays()->sync($ids->all());
+
+        $response = $this->actingAs($cho)->get(route('cho.stations.index', ['search' => 'Zeta']))->assertOk();
+
+        $response->assertSeeInOrder(['>Brgy. 1<', '>Brgy. 2<', '>Brgy. 3<', '+2 more'], false)
+            ->assertSee('data-dialog-open="#station-barangays-'.$station->id.'"', false)
+            ->assertSee('id="station-barangays-'.$station->id.'"', false)
+            ->assertSee('5 barangays')
+            ->assertSeeInOrder(['data-coverage-item', 'Brgy. 1', 'Brgy. 2', 'Brgy. 3', 'Brgy. 10', 'Brgy. 25'], false)
+            ->assertSee('<th class="num">Due</th>', false);
+
+        // Filtering still matches a barangay that is hidden behind "+N more".
+        $this->get(route('cho.stations.index', ['barangay' => 'Barangay 25']))->assertOk()->assertSee('Zeta Coverage Station');
+        $this->get(route('cho.stations.index', ['search' => 'Area Barangay 25']))->assertOk()->assertSee('Zeta Coverage Station');
+    }
+
     public function test_cho_can_create_stations_and_provision_bhw_accounts(): void
     {
         $cho = User::factory()->create(['role' => 'CHO_ADMIN', 'must_change_password' => false]);

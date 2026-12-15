@@ -9,12 +9,27 @@
             <select name="status" aria-label="Filter by status"><option value="">All statuses</option><option value="ACTIVE" @selected($status === 'ACTIVE')>Active</option><option value="INACTIVE" @selected($status === 'INACTIVE')>Inactive</option></select>
             <button class="btn btn-secondary" type="submit">Filter</button>
         </form>
-        <div class="table-scroll"><table class="data-table operations-table"><thead><tr><th>Health station</th><th>Barangays served</th><th>Assigned BHWs</th><th>Registered children</th><th>Inventory lines</th><th>Due</th><th>Overdue</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+        <div class="table-scroll"><table class="data-table operations-table stations-table"><thead><tr><th>Health station</th><th>Barangays served</th><th class="num">Assigned BHWs</th><th class="num">Registered children</th><th>Inventory lines</th><th class="num">Due</th><th class="num">Overdue</th><th>Status</th><th>Actions</th></tr></thead><tbody>
             @forelse ($stations as $station)
+                @php($served = $station->served_barangays)
                 <tr>
                     <td><a class="link-strong" href="{{ route('cho.stations.show', $station) }}">{{ $station->name }}</a></td>
-                    <td>{{ $station->barangay_label }}</td><td>{{ $station->bhw_count }}</td><td>{{ $station->children_count }}</td>
-                    <td>{{ $station->low_stock_count }} low / {{ $station->vaccineInventory()->count() }} total</td><td>{{ $station->due_count }}</td><td>{{ $station->overdue_count }}</td>
+                    <td class="station-barangays-cell">
+                        @if ($served->isEmpty())
+                            {{ $station->barangay ?: '—' }}
+                        @else
+                            <div class="barangay-pills">
+                                @foreach ($served->take(3) as $area)
+                                    <span class="barangay-pill" title="{{ $area->official_name }}{{ $area->name ? ' — '.$area->name : '' }}">{{ $area->short_label }}</span>
+                                @endforeach
+                                @if ($served->count() > 3)
+                                    <button type="button" class="barangay-pill barangay-pill--more" data-dialog-open="#station-barangays-{{ $station->id }}" aria-label="Show all {{ $served->count() }} barangays served by {{ $station->name }}">+{{ $served->count() - 3 }} more</button>
+                                @endif
+                            </div>
+                        @endif
+                    </td>
+                    <td class="num">{{ number_format($station->bhw_count) }}</td><td class="num">{{ number_format($station->children_count) }}</td>
+                    <td class="tabular">{{ $station->low_stock_count }} low / {{ $station->vaccineInventory()->count() }} total</td><td class="num">{{ number_format($station->due_count) }}</td><td class="num">{{ number_format($station->overdue_count) }}</td>
                     <td><span class="status-pill status-{{ $station->status === 'ACTIVE' ? 'good' : 'neutral' }}">{{ $station->status }}</span></td>
                     <td><div class="schedule-actions"><button type="button" class="btn btn-sm btn-secondary" data-dialog-open="#health-station-edit-{{ $station->id }}">Edit</button><form method="POST" action="{{ route('cho.stations.destroy', $station) }}" data-confirm-message="Delete this health station? Only stations without assigned BHWs, children, or inventory can be deleted.">@csrf @method('DELETE')<button class="btn btn-sm btn-danger" type="submit">Delete</button></form></div></td>
                 </tr>
@@ -50,6 +65,28 @@
         </form>
     </dialog>
     @foreach ($stations as $station)
+        @if ($station->served_barangays->count() > 3)
+            <dialog class="workflow-dialog barangay-coverage-dialog" id="station-barangays-{{ $station->id }}" aria-labelledby="station-barangays-title-{{ $station->id }}">
+                <div class="workflow-dialog__header">
+                    <div>
+                        <p class="eyebrow">Barangays served</p>
+                        <h2 class="panel-title" id="station-barangays-title-{{ $station->id }}">{{ $station->name }}</h2>
+                        <span class="barangay-count-badge">{{ $station->served_barangays->count() }} barangays</span>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-secondary" data-dialog-close>Close</button>
+                </div>
+                <label class="station-barangay-search barangay-coverage-search"><i data-lucide="search" aria-hidden="true"></i><span class="sr-only">Filter barangays</span><input type="search" placeholder="Filter barangays" data-coverage-filter></label>
+                <ul class="barangay-coverage-grid">
+                    @foreach ($station->served_barangays as $area)
+                        <li class="barangay-pill barangay-coverage-item" data-coverage-item>
+                            <span>{{ $area->short_label }}</span>
+                            @if ($area->name)<small>{{ $area->name }}</small>@endif
+                        </li>
+                    @endforeach
+                </ul>
+                <p class="barangay-coverage-empty" data-coverage-empty hidden>No barangay matches that filter.</p>
+            </dialog>
+        @endif
         @php($editFormKey = 'edit:'.$station->id)
         @php($editSelectedBarangays = old('_station_form') === $editFormKey ? array_map('strval', old('barangays', [])) : array_map('strval', $station->barangays->modelKeys()))
         <dialog class="workflow-dialog" id="health-station-edit-{{ $station->id }}" aria-labelledby="health-station-edit-title-{{ $station->id }}">
@@ -99,6 +136,20 @@
                     option.hidden = !option.textContent.trim().toLocaleLowerCase().includes(query);
                 });
             });
+        });
+        document.querySelectorAll('[data-coverage-filter]').forEach((input) => {
+            const dialog = input.closest('dialog');
+            const apply = () => {
+                const query = input.value.trim().toLocaleLowerCase();
+                let shown = 0;
+                dialog.querySelectorAll('[data-coverage-item]').forEach((item) => {
+                    item.hidden = !item.textContent.replace(/\s+/g, ' ').toLocaleLowerCase().includes(query);
+                    if (!item.hidden) shown += 1;
+                });
+                dialog.querySelector('[data-coverage-empty]').hidden = shown > 0;
+            };
+            input.addEventListener('input', apply);
+            dialog.addEventListener('close', () => { input.value = ''; apply(); });
         });
     </script>
 @endsection
