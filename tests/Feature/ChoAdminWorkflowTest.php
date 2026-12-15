@@ -210,6 +210,28 @@ class ChoAdminWorkflowTest extends TestCase
         $this->assertDatabaseMissing('health_stations', ['id' => $empty->id]);
     }
 
+    public function test_vaccine_master_list_shows_clinical_metadata_and_filters_by_disease_and_status(): void
+    {
+        $cho = User::factory()->create(['role' => 'CHO_ADMIN', 'must_change_password' => false]);
+        Vaccine::where('name', 'BCG')->update(['description' => "Bacillus Calmette-Guérin (BCG):\nTarget Disease: Tuberculosis\nTotal Doses: 1 dose\n"
+            ."Recommended Age: At birth\nOverdue Threshold: 28 days post-birth if unadministered"]);
+        Vaccine::create(['name' => 'Retired Test Vaccine', 'description' => 'Old campaign stock only.', 'is_active' => false]);
+        $this->actingAs($cho);
+
+        $this->get(route('cho.vaccines.index'))->assertOk()
+            ->assertSee('placeholder="Search vaccine or target disease..."', false)
+            ->assertSeeInOrder(['vaccine-name', 'BCG', 'Bacillus Calmette-Guérin', 'Target: Tuberculosis', '1 Dose', 'Overdue: 28 days post-birth if unadministered', 'Recommended Age:', 'At birth'], false)
+            ->assertSee('Old campaign stock only.')
+            ->assertSee('vaccine-row-actions', false);
+
+        $this->get(route('cho.vaccines.index', ['search' => 'tuberculosis']))->assertOk()
+            ->assertSee('Bacillus Calmette-Guérin')->assertDontSee('Retired Test Vaccine');
+        $this->get(route('cho.vaccines.index', ['status' => 'INACTIVE']))->assertOk()
+            ->assertSee('Retired Test Vaccine')->assertDontSee('Bacillus Calmette-Guérin');
+        $this->get(route('cho.vaccines.index', ['search' => 'no-such-vaccine']))->assertOk()
+            ->assertSee('No vaccines match these filters.');
+    }
+
     public function test_cho_can_delete_unused_vaccines_and_is_blocked_from_deleting_vaccines_in_use(): void
     {
         $cho = User::factory()->create(['role' => 'CHO_ADMIN', 'must_change_password' => false]);

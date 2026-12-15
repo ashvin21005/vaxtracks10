@@ -9,10 +9,25 @@ use Illuminate\Validation\Rule;
 
 class VaccineManagementController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $search = trim((string) $request->query('search', ''));
+        $status = $request->query('status');
+
+        $vaccines = Vaccine::query()
+            ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
+                ->where('name', 'like', "%{$search}%")
+                ->orWhere('description', 'like', "%{$search}%")))
+            ->when($status === 'ACTIVE', fn ($query) => $query->where('is_active', true))
+            ->when($status === 'INACTIVE', fn ($query) => $query->where('is_active', false))
+            ->orderBy('name')
+            ->paginate(15)
+            ->withQueryString();
+
         return view('cho.vaccines.index', [
-            'vaccines' => Vaccine::query()->orderBy('name')->paginate(15),
+            'vaccines' => $vaccines,
+            'search' => $search,
+            'status' => in_array($status, ['ACTIVE', 'INACTIVE'], true) ? $status : null,
         ]);
     }
 

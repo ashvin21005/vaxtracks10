@@ -1405,3 +1405,111 @@ html[data-theme="dark"] .inventory-prefill-banner {
     color: #64748b;
     font-size: 0.85rem;
 }
+
+/* Vaccine master list: DOH/NIP-style catalogue */
+.vaccine-catalog-table,
+.vaccine-catalog-table th,
+.vaccine-catalog-table td,
+.vaccine-catalog-table button,
+.vaccine-catalog-table dl,
+.vaccine-catalog-table dd {
+    font-family: Inter, "Segoe UI", Arial, Helvetica, sans-serif;
+}
+
+.vaccine-catalog-table td { vertical-align: top; }
+.vaccine-cell { min-width: 13rem; }
+
+.vaccine-identity {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+}
+
+.vaccine-icon-badge {
+    display: inline-flex;
+    flex: 0 0 auto;
+    padding: 0.375rem;
+    border: 1px solid rgba(153, 246, 228, 0.7);
+    border-radius: 0.5rem;
+    background: #f0fdfa;
+    color: #0f766e;
+}
+
+.vaccine-icon-badge svg { width: 1rem; height: 1rem; }
+
+.vaccine-name {
+    display: block;
+    color: #115e59;
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.25rem;
+}
+
+.vaccine-clinical-name {
+    display: block;
+    margin-top: 0.1rem;
+    color: #64748b;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.1rem;
+}
+
+.vaccine-description { min-width: 22rem; max-width: 40rem; }
+
+.vaccine-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.375rem;
+}
+
+.vaccine-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.125rem 0.625rem;
+    border: 1px solid;
+    border-radius: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.1rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.vaccine-meta-pill--target { border-color: rgba(186, 230, 253, 0.8); background: #f0f9ff; color: #075985; }
+.vaccine-meta-pill--doses { border-color: rgba(153, 246, 228, 0.8); background: #f0fdfa; color: #115e59; font-weight: 600; white-space: nowrap; }
+.vaccine-meta-pill--overdue { border-color: rgba(253, 230, 138, 0.8); background: #fffbeb; color: #92400e; }
+
+.vaccine-schedule {
+    display: grid;
+    gap: 0.125rem;
+    margin: 0;
+    color: #475569;
+    font-size: 0.75rem;
+    line-height: 1.6;
+    font-variant-numeric: tabular-nums;
+}
+
+.vaccine-schedule div { display: block; }
+.vaccine-schedule dt { display: inline; margin-right: 0.3rem; color: #334155; font-weight: 700; }
+.vaccine-schedule dd { display: inline; margin: 0; }
+
+.vaccine-prose {
+    margin: 0;
+    color: #475569;
+    font-size: 0.8rem;
+    line-height: 1.6;
+}
+
+.vaccine-prose--empty { color: #94a3b8; font-style: normal; }
+
+.vaccine-row-actions {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.vaccine-row-actions form { display: inline-flex; margin: 0; }
+
+.operations-filters.vaccine-filters input[type="search"] { width: 20rem; max-width: 100%; flex: 0 1 20rem; }

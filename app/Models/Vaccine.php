@@ -14,6 +14,12 @@ class Vaccine extends Model
         return ['is_active' => 'boolean'];
     }
 
+    /** The description split into clinical name, target, doses, overdue rule and schedule lines. */
+    public function getDescriptionPartsAttribute(): array
+    {
+        return \App\Support\VaccineDescription::parse($this->description, (string) $this->name);
+    }
+
     public function updateCatalog(array $attributes): void
     {
         DB::transaction(function () use ($attributes) {
